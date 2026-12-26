@@ -56,6 +56,12 @@ th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white
 th:first-child,td:first-child{text-align:left}
 th{font-size:14px;color:var(--mut);font-weight:700}
 tr.sum td{font-weight:700;background:var(--card)}
+#calc h3{font-size:15px;margin:14px 0 6px}
+.steps{display:flex;flex-direction:column;gap:6px;font-variant-numeric:tabular-nums}
+.steps div{background:var(--card);border-radius:8px;padding:8px 12px;line-height:1.6}
+.rule{margin:0;background:#fff4d6;color:#5a4200;border-radius:8px;padding:8px 12px;font-weight:700}
+:root[data-theme=dark] .rule{background:#3a3110;color:#ffe7a3}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .rule{background:#3a3110;color:#ffe7a3}}
 .quiz{background:var(--card);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 .quiz .row input{font:inherit;font-size:17px;width:120px;padding:6px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
 .ok{color:#1a9a5b;font-weight:700}.no{color:var(--red);font-weight:700}
@@ -81,8 +87,7 @@ tr.sum td{font-weight:700;background:var(--card)}
         <button data-preset="zin">Zelfde richting en zin</button>
         <button data-preset="tegen">Tegengestelde zin</button>
         <button data-preset="haaks">Loodrecht op elkaar</button>
-        <button data-preset="ezel">De koppige ezel</button>
-        <button data-preset="boot">De boot</button>
+        <button data-preset="schuin">Niet loodrecht op elkaar</button>
       </div>
     </div>
     <div>
@@ -112,8 +117,12 @@ tr.sum td{font-weight:700;background:var(--card)}
     </div>
     <div id="calc" hidden>
       <h2>Berekening met componenten</h2>
+      <p class="rule">Meet de hoek α telkens vanaf de positieve x-as, tegen de wijzers van de klok in.</p>
+      <h3>Stap 1: de hoek α van elke kracht met de positieve x-as</h3>
+      <div id="steps1" class="steps"></div>
+      <h3>Stap 2: de x- en y-componenten</h3>
       <div class="tblwrap"><table><thead><tr><th>Kracht</th><th>F (N)</th><th>α (°)</th><th>F<sub>x</sub> = F · cos α</th><th>F<sub>y</sub> = F · sin α</th></tr></thead><tbody id="tb"></tbody></table></div>
-      <p class="hint" id="calcres"></p>
+      <div id="steps2" class="steps"></div>
     </div>
     <div class="quiz">
       <h2 style="margin:0">Oefenen</h2>
@@ -153,6 +162,10 @@ function draw(){
   for(let x=AX%CM;x<=700;x+=CM)o+=`<line x1="${x}" x2="${x}" y1="0" y2="560" stroke="#dfe6ec" stroke-width="1"/>`;
   for(let y=AY%CM;y<=560;y+=CM)o+=`<line x1="0" x2="700" y1="${y}" y2="${y}" stroke="#dfe6ec" stroke-width="1"/>`;
   if($("tAx").checked){o+=arrow({x:20,y:AY},{x:690,y:AY},"#8a96a6",1.6)+arrow({x:AX,y:550},{x:AX,y:12},"#8a96a6",1.6)+`<text x="680" y="${AY+22}" font-size="16" font-style="italic" fill="#5d636b">x</text><text x="${AX+10}" y="24" font-size="16" font-style="italic" fill="#5d636b">y</text>`}
+  // regel voor de hoek, bij de x-as
+  if($("tAng").checked){o+=`<g transform="translate(424 512)"><rect x="0" y="-16" width="266" height="44" rx="6" fill="#fff" fill-opacity=".95" stroke="#dde1e6"/>
+    <path d="M12 18 A14 14 0 0 0 26 4" fill="none" stroke="#5d636b" stroke-width="1.8"/><path d="M29 -1 l-9 1 l5 7z" fill="#5d636b"/>
+    <text x="38" y="0" font-size="12" font-weight="700" fill="#5d636b">hoek meten vanaf de x-as,</text><text x="38" y="16" font-size="12" font-weight="700" fill="#5d636b">tegen de wijzers van de klok in</text></g>`}
   // schaalbalk
   o+=`<g transform="translate(24 530)"><line x1="0" x2="${CM}" y1="0" y2="0" stroke="#15171a" stroke-width="3"/><line x1="0" x2="0" y1="-6" y2="6" stroke="#15171a" stroke-width="2"/><line x1="${CM}" x2="${CM}" y1="-6" y2="6" stroke="#15171a" stroke-width="2"/><text x="${CM+8}" y="5" font-size="14" font-weight="700" fill="#15171a">1 cm ≙ ${scale} N</text></g>`;
   const tips=forces.map(f=>{const c=comp(f);return toS(c.x,c.y)});
@@ -190,10 +203,29 @@ function draw(){
   $("parhint").hidden=!(method=="par"&&forces.length!=2);
   calc(R,show);
 }
+// hoe vind je α (vanaf de positieve x-as, tegen de wijzers van de klok in) uit de scherpe hoek met de x-as?
+function quad(a,n=0){const e=1e-9;
+  if(a<e||a>360-e)return {th:0,txt:`ligt langs de positieve x-as, dus α = 0°`};
+  if(Math.abs(a-90)<e)return {th:90,txt:`ligt langs de positieve y-as, dus α = 90°`};
+  if(Math.abs(a-180)<e)return {th:0,txt:`ligt langs de negatieve x-as, dus α = 180°`};
+  if(Math.abs(a-270)<e)return {th:90,txt:`ligt langs de negatieve y-as, dus α = 270°`};
+  if(a<90)return {th:a,txt:`ligt in het 1e kwadrant: α = θ = <b>${fmt(a,n)}°</b>`};
+  if(a<180){const t=180-a;return {th:t,txt:`ligt in het 2e kwadrant: α = 180° − θ = 180° − ${fmt(t,n)}° = <b>${fmt(a,n)}°</b>`}}
+  if(a<270){const t=a-180;return {th:t,txt:`ligt in het 3e kwadrant: α = 180° + θ = 180° + ${fmt(t,n)}° = <b>${fmt(a,n)}°</b>`}}
+  const t=360-a;return {th:t,txt:`ligt in het 4e kwadrant: α = 360° − θ = 360° − ${fmt(t,n)}° = <b>${fmt(a,n)}°</b>`}}
 function calc(R,show){$("calc").hidden=!$("tCalc").checked;
-  $("tb").innerHTML=forces.map((f,i)=>{const c=comp(f);return `<tr><td style="color:${COLS[i]};font-weight:700">F${i+1}</td><td>${fmt(f.F,0)}</td><td>${fmt(f.a,0)}</td><td>${fmt(c.x,2)}</td><td>${fmt(c.y,2)}</td></tr>`}).join("")+
-   (show?`<tr class="sum"><td>som</td><td></td><td></td><td>F<sub>rx</sub> = ${fmt(R.x,2)}</td><td>F<sub>ry</sub> = ${fmt(R.y,2)}</td></tr>`:"");
-  $("calcres").innerHTML=show?`F<sub>r</sub> = √(F<sub>rx</sub>² + F<sub>ry</sub>²) = √(${fmt(R.x,2)}² + ${fmt(R.y,2)}²) = <b>${fmt(R.F)} N</b>`:"Bereken eerst zelf de som van de componenten.";}
+  $("steps1").innerHTML=forces.map((f,i)=>{const q=quad(f.a);return `<div><b style="color:${COLS[i]}">F${i+1}</b>: scherpe hoek met de x-as θ = ${fmt(q.th,0)}°. De kracht ${q.txt}</div>`}).join("");
+  $("tb").innerHTML=forces.map((f,i)=>{const c=comp(f);return `<tr><td style="color:${COLS[i]};font-weight:700">F${i+1}</td><td>${fmt(f.F,0)}</td><td>${fmt(f.a,0)}</td><td>${fmt(c.x,2)}</td><td>${fmt(c.y,2)}</td></tr>`}).join("");
+  if(!show){$("steps2").innerHTML=`<div>Bereken nu zelf de som van de componenten, de grootte en de hoek van F<sub>r</sub>.</div>`;return}
+  const th=Math.abs(R.x)<1e-9?90:Math.atan(Math.abs(R.y)/Math.abs(R.x))*180/Math.PI,q=quad(R.a,1);
+  const sx=forces.map(f=>fmt(comp(f).x,2)).join(" + ").replace(/\+ -/g,"− "),sy=forces.map(f=>fmt(comp(f).y,2)).join(" + ").replace(/\+ -/g,"− ");
+  $("steps2").innerHTML=`<h3 style="margin:8px 0 2px">Stap 3: de componenten optellen</h3>
+    <div>F<sub>rx</sub> = ${sx} = <b>${fmt(R.x,2)} N</b><br>F<sub>ry</sub> = ${sy} = <b>${fmt(R.y,2)} N</b></div>
+    <h3 style="margin:8px 0 2px">Stap 4: de grootte van F<sub>r</sub> (Pythagoras)</h3>
+    <div>F<sub>r</sub> = √(F<sub>rx</sub>² + F<sub>ry</sub>²) = √(${fmt(R.x,2)}² + ${fmt(R.y,2)}²) = <b>${fmt(R.F)} N</b></div>
+    <h3 style="margin:8px 0 2px">Stap 5: de hoek van F<sub>r</sub> met de x-as</h3>
+    <div>Scherpe hoek met de x-as: θ = tan⁻¹(|F<sub>ry</sub>| / |F<sub>rx</sub>|) = tan⁻¹(${fmt(Math.abs(R.y),2)} / ${fmt(Math.abs(R.x),2)}) = ${fmt(th,1)}°<br>
+      F<sub>rx</sub> is ${R.x>=0?"positief":"negatief"} en F<sub>ry</sub> is ${R.y>=0?"positief":"negatief"}: F<sub>r</sub> ${q.txt}</div>`;}
 function list(){
   $("flist").innerHTML=forces.map((f,i)=>`<div class="frow"><b style="color:${COLS[i]}"><span class="vec">F</span><sub>${i+1}</sub></b>
     <label>grootte (N)<input data-f="${i}" data-k="F" type="number" min="0" step="1" value="${fmt(f.F,0).replace(",",".")}" ${quiz&&!quiz.solved?"disabled":""}></label>
@@ -213,8 +245,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   else if(d.method){method=d.method;refresh()}
   else if(d.preset){quiz=null;$("qin").hidden=true;$("qres").textContent="";$("qsol").disabled=true;
     ({zin:()=>{forces=[{F:10,a:0},{F:5,a:0}];scale=2},tegen:()=>{forces=[{F:4,a:0},{F:1,a:180}];scale=1},haaks:()=>{forces=[{F:50,a:0},{F:30,a:90}];scale=10},
-      ezel:()=>{forces=[{F:120,a:60},{F:80,a:105}];scale=20},boot:()=>{forces=[{F:40,a:45},{F:30,a:323}];scale=10}})[d.preset]();
-    if(d.preset=="ezel")$("tCalc").checked=true;refresh()}});
+      schuin:()=>{forces=[{F:35,a:0},{F:45,a:42}];scale=10}})[d.preset]();refresh()}});
 $("add").onclick=()=>{if(forces.length<4){forces.push({F:20,a:(forces.length*70)%360});refresh()}};
 ["tAx","tAng","tCmp","tCalc"].forEach(id=>$(id).addEventListener("change",draw));
 // pijlpunt slepen
