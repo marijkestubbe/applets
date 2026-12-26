@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wrijvingskracht</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: helder klaslabo, groot leesbaar op een beamer
+IDEA: een blok op tafel met een dynamometer; trekken aan de hand, statische wrijving tot µs·FN, daarna glijden met µk·FN; live grafiek eronder
+LAYOUT: scène met grafiek links, bediening rechts; onder 760px gestapeld (zelfde opbouw als de andere applets)
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eef0f2);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dde1e6,#2d3238);--card:light-dark(#f4f6f8,#1b1e22);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:100vh}
+.scene{display:flex;flex-direction:column;background:linear-gradient(#eef3f6,#e3e9ee);min-height:620px}
+.hud{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 0}
+.box{background:rgba(255,255,255,.96);color:#15171a;border-radius:12px;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.place h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1}
+.place p{margin:4px 0 0;font-size:15px;max-width:30ch}
+.read{text-align:right;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;gap:1px}
+.read small{display:block;font-size:13px;color:#5d636b}
+.read .mid{font-size:clamp(15px,1.8vw,19px);font-weight:700;white-space:nowrap}
+.read .st{font-size:clamp(15px,1.8vw,18px);font-weight:700}
+.stage{position:relative;flex:1;min-height:460px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none}
+.panel{padding:20px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;gap:18px}
+.back{color:var(--mut);font-size:14px;text-decoration:none}.back:hover{color:var(--ink);text-decoration:underline}
+h2{font-size:17px;margin:0 0 8px}
+.row,.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.hint{color:var(--mut);font-size:14px;margin:6px 0 0}
+label.tg{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+label.tg input{width:22px;height:22px;accent-color:var(--red)}
+.vec{display:inline-block;position:relative;font-style:italic}
+.vec::before{content:"";position:absolute;left:1px;right:-1px;top:-1px;border-top:1.6px solid currentColor}
+.vec::after{content:"";position:absolute;right:-3px;top:-4.5px;border:3.5px solid transparent;border-left:6px solid currentColor;border-right:0}
+.tblwrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:14px;color:var(--mut);font-weight:700}
+th.r,td.r{background:var(--card)}
+.noratio .r{display:none}
+.empty td{text-align:left;color:var(--mut);white-space:normal}
+.formula{font-size:19px;font-weight:700;background:var(--card);border-radius:10px;padding:10px 14px;display:flex;flex-direction:column;gap:4px}
+@media(min-width:761px){.scene{position:sticky;top:0;height:100vh}}
+@media(max-width:760px){.app{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="scene" aria-label="Blok op tafel met een dynamometer en een grafiek van de wrijvingskracht">
+    <div class="hud">
+      <div class="box place"><h1>Wrijvingskracht</h1><p>Sleep de hand naar rechts om aan het blok te trekken.</p></div>
+      <div class="box read" id="read" aria-live="polite"></div>
+    </div>
+    <div class="stage"><svg id="svg" viewBox="0 0 700 600" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Wrijvingsproef"></svg></div>
+  </section>
+
+  <section class="panel">
+    <a class="back" href="../index.html">← Alle applets</a>
+    <div>
+      <h2>Ondergrond (uit de tabel met wrijvingscoëfficiënten)</h2>
+      <div class="chips" id="surfs"></div>
+    </div>
+    <div>
+      <h2>Extra gewichten op het blok (blok = 1 kg)</h2>
+      <div class="chips" id="extras"></div>
+    </div>
+    <div>
+      <h2>Contactoppervlak</h2>
+      <div class="row"><button data-area="groot" aria-pressed="true">Groot (blok plat)</button><button data-area="klein" aria-pressed="false">Klein (blok op de zijkant)</button></div>
+    </div>
+    <div>
+      <h2>Meetbereik van de dynamometer</h2>
+      <div class="row"><button data-range="10" aria-pressed="true">10 N</button><button data-range="50" aria-pressed="false">50 N</button></div>
+    </div>
+    <div class="row"><button class="primary" id="reset">Blok terugzetten en grafiek wissen</button></div>
+    <div class="row">
+      <label class="tg"><input type="checkbox" id="tF" checked> Krachten tekenen</label>
+      <label class="tg"><input type="checkbox" id="tMu"> Wrijvingscoëfficiënten tonen</label>
+      <label class="tg"><input type="checkbox" id="tTh"> Theoretische grafiek tonen</label>
+      <label class="tg"><input type="checkbox" id="tFo"> Formules tonen</label>
+    </div>
+    <div class="formula" id="formula" hidden><span>statisch: F<sub>wr</sub> ≤ µ<sub>s</sub> · F<sub>N</sub></span><span>kinetisch: F<sub>wr</sub> = µ<sub>k</sub> · F<sub>N</sub></span><span style="font-size:16px;font-weight:400">met F<sub>N</sub> = m · g (horizontale tafel, g = 9,81 N/kg)</span></div>
+    <div>
+      <h2>Meettabel</h2>
+      <div class="row" style="margin-bottom:8px"><button id="note" disabled>Meting noteren</button><button id="clear">Tabel wissen</button>
+        <label class="tg"><input type="checkbox" id="tR"> <span>Kolommen F<sub>wr</sub>/F<sub>N</sub> tonen</span></label></div>
+      <p class="hint" style="margin:0 0 6px" id="notehint">Laat het blok eerst glijden: dan kent de applet de maximale statische en de kinetische wrijvingskracht.</p>
+      <div class="tblwrap"><table id="tbl" class="noratio"><thead><tr><th>Ondergrond</th><th>m (kg)</th><th>opp.</th><th>F<sub>N</sub> (N)</th><th>F<sub>wr,s,max</sub> (N)</th><th>F<sub>wr,k</sub> (N)</th><th class="r">F<sub>wr,s,max</sub> / F<sub>N</sub></th><th class="r">F<sub>wr,k</sub> / F<sub>N</sub></th></tr></thead><tbody id="tb"></tbody></table></div>
+    </div>
+  </section>
+</div>
+<script>
+{
+const G=9.81,$=id=>document.getElementById(id);
+const fmt=(x,n=1)=>x.toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
+// wrijvingscoëfficiënten uit de cursustabel
+const SURF=[{n:"hout op hout",s:.4,k:.2,blk:"#d9b382",tab:"#b88a52"},{n:"ijs op ijs",s:.1,k:.03,blk:"#d8eefa",tab:"#a9d6ef"},{n:"metaal op metaal (gesmeerd)",s:.15,k:.07,blk:"#aab3bc",tab:"#7d8a94"},
+ {n:"rubber op droog beton",s:1,k:.8,blk:"#3a3f45",tab:"#b9b5ac"},{n:"rubber op nat beton",s:.7,k:.5,blk:"#3a3f45",tab:"#8f9aa0"},{n:"teflon op staal",s:.04,k:.04,blk:"#f2f2f2",tab:"#9aa3ad"}];
+const EXTRAS=[0,1,2,3];
+let si=0,extra=0,area="groot",rows=[],trace=[];
+// toestand van de proef
+const TY=250,PXM=220,X0=40,EMAX=200; // EMAX: grootste uitrekking van de dynamometer in pixels
+let RANGE=10;const KDf=()=>RANGE/EMAX; // newton per pixel uitrekking // tafelhoogte, pixels per meter, newton per pixel uitrekking, beginpositie blok
+let bx=X0,v=0,sliding=false,handX=null,drag=false,peak=0,kin=null,seenSlip=false,lastF=-1;
+const dims=()=>area=="groot"?{w:150,h:62}:{w:80,h:110};
+const mass=()=>1+extra,FN=()=>mass()*G;
+const hookX=()=>bx+dims().w;
+function restHand(){handX=hookX()+40+230}
+function force(){return Math.max(0,Math.min(EMAX,handX-hookX()-270))*KDf()}
+$("surfs").innerHTML=SURF.map((s,i)=>`<button data-s="${i}" aria-pressed="${i==si}">${s.n}</button>`).join("");
+$("extras").innerHTML=EXTRAS.map(e=>`<button data-e="${e}" aria-pressed="${e==extra}">${e?"+ "+e+" kg":"geen"}</button>`).join("");
+function arrowH(x,y,len,dir,c){if(len<2)return "";const x2=x+dir*len,h=Math.min(14,len*.45);return `<line x1="${x}" y1="${y}" x2="${x2-dir*h*.8}" y2="${y}" stroke="${c}" stroke-width="4.5" stroke-linecap="round"/><path d="M${x2} ${y} l${-dir*h} -7 v14z" fill="${c}"/>`}
+function arrowV(x,y,len,dir,c){if(len<2)return "";const y2=y+dir*len,h=Math.min(14,len*.45);return `<line x1="${x}" y1="${y}" x2="${x}" y2="${y2-dir*h*.8}" stroke="${c}" stroke-width="4.5" stroke-linecap="round"/><path d="M${x} ${y2} l-7 ${-dir*h} h14z" fill="${c}"/>`}
+const lab=(x,y,c,sub,anchor="start")=>`<g transform="translate(${x} ${y})"><line x1="${anchor=="end"?-26:0}" x2="${anchor=="end"?-15:11}" y1="-17" y2="-17" stroke="${c}" stroke-width="1.6"/><path d="M${anchor=="end"?-11:15} -17 l-6 -3.5 v7z" fill="${c}"/><text x="0" y="0" text-anchor="${anchor}" font-size="18" font-weight="700" font-style="italic" fill="${c}">F<tspan font-size="11" dy="4" font-style="normal">${sub}</tspan></text></g>`;
+function draw(){
+  const S=SURF[si],d=dims(),F=force(),Fs=S.s*FN(),Fk=S.k*FN(),Fw=sliding?Fk:Math.min(F,Fs);
+  let o=`<rect x="10" y="${TY}" width="680" height="22" rx="3" fill="${S.tab}" stroke="#5d636b" stroke-width="1.5"/><rect x="30" y="${TY+22}" width="16" height="70" fill="#8a96a6"/><rect x="654" y="${TY+22}" width="16" height="70" fill="#8a96a6"/>`;
+  // blok
+  const by=TY-d.h;o+=`<rect x="${bx}" y="${by}" width="${d.w}" height="${d.h}" rx="4" fill="${S.blk}" stroke="#2c3036" stroke-width="2"/>`;
+  if(sliding)for(let i=0;i<3;i++)o+=`<line x1="${bx-14-i*10}" x2="${bx-40-i*10}" y1="${by+14+i*16}" y2="${by+14+i*16}" stroke="#8a96a6" stroke-width="2"/>`;
+  for(let i=0;i<extra;i++)o+=`<rect x="${bx+d.w/2-18+(i%2)*8-4}" y="${by-22-i*20}" width="36" height="20" rx="3" fill="#3a3f45" stroke="#15171a"/>`;
+  o+=`<text x="${bx+d.w/2}" y="${by+d.h/2+5}" text-anchor="middle" font-size="13" font-weight="700" fill="${S.blk=="#3a3f45"?"#fff":"#15171a"}">${mass()} kg</text>`;
+  // dynamometer: schaal komt uit de huls naarmate de veer uitrekt
+  const hy=TY-26,hx=hookX(),S0=hx+40,e=Math.max(0,Math.min(EMAX,handX-hx-270)),caseL=S0+e,KD=KDf(),st=RANGE<=10?1:5,lb=RANGE<=10?2:10;
+  o+=`<line x1="${hx}" y1="${hy}" x2="${S0}" y2="${hy}" stroke="#5d636b" stroke-width="2.5"/><circle cx="${hx}" cy="${hy}" r="4" fill="none" stroke="#5d636b" stroke-width="2"/>`;
+  o+=`<rect x="${S0}" y="${hy-9}" width="${EMAX+10}" height="18" fill="#fff" stroke="#e4007a"/>`;
+  for(let n=0;n<=RANGE+1e-9;n+=st){const x=caseL-n/KD;if(x<S0-1)continue;const big=Math.abs(n/lb-Math.round(n/lb))<1e-9;o+=`<line x1="${x}" x2="${x}" y1="${hy-9}" y2="${hy+(big?9:0)}" stroke="#e4007a" stroke-width="1.5"/>${big?`<text x="${x}" y="${hy-12}" text-anchor="middle" font-size="10" font-weight="700" fill="#e4007a">${n}</text>`:""}`}
+  o+=`<rect x="${caseL}" y="${hy-15}" width="230" height="30" rx="5" fill="#eef2f5" stroke="#5d636b" stroke-width="2"/><text x="${caseL+115}" y="${hy+5}" text-anchor="middle" font-size="12" fill="#5d636b">dynamometer (N)</text>`;
+  const HX=caseL+230;o+=`<g data-hand style="cursor:ew-resize"><rect x="${HX-4}" y="${hy-26}" width="56" height="52" fill="transparent"/><path d="M${HX} ${hy-8} q12 -16 30 -8 q14 6 14 14 q0 12 -14 14 q-18 4 -30 -6z" fill="#f2c9a0" stroke="#a8784a" stroke-width="2"/><text x="${HX+24}" y="${hy+36}" text-anchor="middle" font-size="11" fill="#5d636b">sleep →</text></g>`;
+  // krachten
+  if($("tF").checked){const u=95/Math.max(FN(),1),cx=bx+d.w/2;
+    o+=arrowV(cx,by+d.h/2,FN()*u,1,"#7a3fb0")+lab(cx+10,by+d.h/2+FN()*u-4,"#7a3fb0","z");
+    o+=arrowV(cx-24,TY,FN()*u,-1,"#1a8a4f")+lab(cx-30,TY-FN()*u+22,"#1a8a4f","N","end");
+    if(F>.01)o+=arrowH(hx,hy+18,F*u,1,"#1f5fbf")+lab(hx+8,hy+44,"#1f5fbf","trek");
+    if(Fw>.01)o+=arrowH(bx+d.w*.3,TY-4,Fw*u,-1,"#c2187a")+lab(bx+d.w*.3-Fw*u-4,TY+18,"#c2187a","wr","end")}
+  // grafiek F_wr in functie van F_trek
+  const GX=80,GY=560,GW=560,GH=190,MX=RANGE,X=f=>GX+f/MX*GW,Y=f=>GY-f/MX*GH;
+  o+=`<rect x="20" y="${GY-GH-30}" width="660" height="${GH+70}" rx="10" fill="#fff" stroke="#dde1e6"/>`;
+  for(let f=0;f<=MX+1e-9;f+=MX/5){o+=`<line x1="${X(f)}" x2="${X(f)}" y1="${Y(0)}" y2="${Y(MX)}" stroke="#eef1f4"/><line x1="${X(0)}" x2="${X(MX)}" y1="${Y(f)}" y2="${Y(f)}" stroke="#eef1f4"/>`;
+    o+=`<text x="${X(f)}" y="${GY+16}" text-anchor="middle" font-size="11" fill="#5d636b">${f}</text><text x="${GX-6}" y="${Y(f)+4}" text-anchor="end" font-size="11" fill="#5d636b">${f}</text>`}
+  o+=`<line x1="${X(0)}" x2="${X(MX)}" y1="${Y(0)}" y2="${Y(0)}" stroke="#15171a" stroke-width="1.4"/><line x1="${X(0)}" x2="${X(0)}" y1="${Y(0)}" y2="${Y(MX)}" stroke="#15171a" stroke-width="1.4"/>`;
+  o+=`<text x="${X(MX/2)}" y="${GY+34}" text-anchor="middle" font-size="13" font-weight="700" fill="#15171a">trekkracht F<tspan font-size="9" dy="3">trek</tspan><tspan dy="-3"> (N)</tspan></text><text transform="translate(${GX-38} ${Y(MX/2)}) rotate(-90)" text-anchor="middle" font-size="13" font-weight="700" fill="#15171a">F<tspan font-size="9" dy="3">wr</tspan><tspan dy="-3"> (N)</tspan></text>`;
+  if($("tTh").checked){const xs=Math.min(Fs,MX);o+=`<path d="M${X(0)} ${Y(0)} L${X(xs)} ${Y(xs)} M${X(xs)} ${Y(Fs)} L${X(xs)} ${Y(Fk)} L${X(MX)} ${Y(Fk)}" fill="none" stroke="#e4002b" stroke-width="2" stroke-dasharray="6 5"/>`;
+    o+=`<text x="${X(xs)+6}" y="${Y(Fs)-4}" font-size="11" font-weight="700" fill="#e4002b">µs·FN</text><text x="${X(MX)-4}" y="${Y(Fk)-5}" text-anchor="end" font-size="11" font-weight="700" fill="#e4002b">µk·FN</text>`}
+  if(trace.length>1)o+=`<polyline points="${trace.map(p=>`${X(Math.min(MX,p[0]))},${Y(Math.min(MX,p[1]))}`).join(" ")}" fill="none" stroke="#c2187a" stroke-width="2.5" stroke-linejoin="round"/>`;
+  o+=`<circle cx="${X(Math.min(MX,F))}" cy="${Y(Math.min(MX,Fw))}" r="5" fill="#c2187a"/>`;
+  $("svg").innerHTML=o;
+  // uitlezing
+  let h=`<span><small>Normaalkracht F<sub>N</sub></small><span class="mid">${fmt(FN())} N</span></span><span><small>Trekkracht (dynamometer)</small><span class="mid" style="color:#1f5fbf">${fmt(F)} N</span></span><span><small>Wrijvingskracht</small><span class="mid" style="color:#c2187a">${fmt(Fw)} N</span></span>`;
+  if($("tMu").checked)h+=`<span><small>µ<sub>s</sub> / µ<sub>k</sub></small><span class="mid">${fmt(S.s,2)} / ${fmt(S.k,2)}</span></span>`;
+  if(!sliding&&F>=RANGE*.95&&Fs>RANGE)h+=`<span class="st" style="color:#e4002b">Het meetbereik is te klein: kies 50 N</span>`;
+  h+=sliding?`<span class="st" style="color:#c2187a">Het blok glijdt: kinetische wrijving</span>`:F>.05?`<span class="st" style="color:#1a8a4f">Het blok ligt stil: statische wrijving</span>`:`<span class="st" style="color:#5d636b">Er wordt nog niet getrokken</span>`;
+  $("read").innerHTML=h;
+  $("note").disabled=!seenSlip;$("notehint").hidden=seenSlip;
+}
+let last=0;
+function step(t){
+  const dt=Math.min(.033,(t-last)/1000||0);last=t;
+  const S=SURF[si],F=force(),Fs=S.s*FN(),Fk=S.k*FN();
+  if(!sliding){if(F>Fs+1e-9){sliding=true;seenSlip=true;v=0}else peak=Math.max(peak,F)}
+  if(sliding){const a=(F-Fk)/mass();v+=a*dt;if(v<=0){v=0;if(F<=Fk+1e-9)sliding=false}else kin=Fk;bx+=v*dt*PXM;
+    if(bx>300){bx=300;v=0;sliding=F>Fs}}
+  const Fw=sliding?Fk:Math.min(F,Fs);
+  if(Math.abs(F-lastF)>.02||sliding){trace.push([F,Fw]);if(trace.length>1500)trace.shift();lastF=F}
+  draw();requestAnimationFrame(step)}
+function reset(){bx=X0;v=0;sliding=false;restHand();trace=[];peak=0;kin=null;seenSlip=false;lastF=-1}
+function renderTable(){$("tb").innerHTML=rows.length?rows.map(r=>`<tr><td>${r.s}</td><td>${r.m}</td><td>${r.a}</td><td>${fmt(r.FN)}</td><td>${fmt(r.Fs)}</td><td>${fmt(r.Fk)}</td><td class="r">${fmt(r.Fs/r.FN,2)}</td><td class="r">${fmt(r.Fk/r.FN,2)}</td></tr>`).join(""):`<tr class="empty"><td colspan="8">Nog geen metingen.</td></tr>`;
+  $("tbl").classList.toggle("noratio",!$("tR").checked)}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.s!=null){si=+d.s;document.querySelectorAll("[data-s]").forEach(x=>x.setAttribute("aria-pressed",x==b));reset()}
+  else if(d.e!=null){extra=+d.e;document.querySelectorAll("[data-e]").forEach(x=>x.setAttribute("aria-pressed",x==b));reset()}
+  else if(d.range){RANGE=+d.range;document.querySelectorAll("[data-range]").forEach(x=>x.setAttribute("aria-pressed",x==b));reset()}
+  else if(d.area){area=d.area;document.querySelectorAll("[data-area]").forEach(x=>x.setAttribute("aria-pressed",x==b));reset()}});
+$("reset").onclick=reset;
+$("note").onclick=()=>{const S=SURF[si];rows.push({s:S.n,m:mass(),a:area,FN:FN(),Fs:S.s*FN(),Fk:S.k*FN()});renderTable()};
+$("clear").onclick=()=>{rows=[];renderTable()};
+$("tR").onchange=renderTable;$("tFo").onchange=()=>$("formula").hidden=!$("tFo").checked;
+// hand slepen
+const svg=$("svg");
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+let off=0;
+svg.addEventListener("pointerdown",e=>{if(!e.target.closest("[data-hand]"))return;drag=true;off=handX-pt(e).x;svg.setPointerCapture(e.pointerId);e.preventDefault()});
+svg.addEventListener("pointermove",e=>{if(!drag)return;handX=Math.max(hookX()+270,Math.min(hookX()+270+EMAX,pt(e).x+off))});
+["pointerup","pointercancel"].forEach(t=>svg.addEventListener(t,()=>drag=false));
+reset();renderTable();requestAnimationFrame(step);
+}
+</script>
+</body>
+</html>

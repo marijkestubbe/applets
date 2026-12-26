@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Krachten samenstellen en ontbinden</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: helder klaslabo, groot leesbaar op een beamer
+IDEA: ruitjespapier met een aangrijpingspunt A; krachtpijlen verslepen, resultante met kop-staart of parallellogram, ontbinden in x- en y-componenten
+LAYOUT: tekenblad links, bediening rechts; onder 760px gestapeld (zelfde opbouw als de andere applets)
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eef0f2);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dde1e6,#2d3238);--card:light-dark(#f4f6f8,#1b1e22);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:100vh}
+.scene{display:flex;flex-direction:column;background:#eef2f5;min-height:600px}
+.hud{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 0}
+.box{background:rgba(255,255,255,.96);color:#15171a;border-radius:12px;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.place h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1}
+.place p{margin:4px 0 0;font-size:15px;max-width:34ch}
+.read{text-align:right;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;gap:2px}
+.read small{display:block;font-size:13px;color:#5d636b}
+.read .big{font-size:clamp(20px,2.6vw,28px);font-weight:700;white-space:nowrap;color:#a3172e}
+.read .mid{font-size:clamp(15px,1.8vw,19px);font-weight:700;white-space:nowrap}
+.stage{position:relative;flex:1;min-height:440px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none}
+.panel{padding:20px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;gap:18px}
+.back{color:var(--mut);font-size:14px;text-decoration:none}.back:hover{color:var(--ink);text-decoration:underline}
+h2{font-size:17px;margin:0 0 8px}
+.row,.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.hint{color:var(--mut);font-size:14px;margin:6px 0 0}
+label.tg{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+label.tg input{width:22px;height:22px;accent-color:var(--red)}
+.flist{display:flex;flex-direction:column;gap:8px}
+.frow{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--card);border-radius:10px;padding:8px 10px}
+.frow b{font-size:18px;min-width:34px}
+.frow label{display:flex;flex-direction:column;font-size:13px;color:var(--mut)}
+.frow input{font:inherit;font-size:17px;width:100%;padding:6px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+.frow button{min-height:40px;padding:4px 10px}
+.vec{display:inline-block;position:relative;font-style:italic}
+.vec::before{content:"";position:absolute;left:1px;right:-1px;top:-1px;border-top:1.6px solid currentColor}
+.vec::after{content:"";position:absolute;right:-3px;top:-4.5px;border:3.5px solid transparent;border-left:6px solid currentColor;border-right:0}
+.tblwrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:14px;color:var(--mut);font-weight:700}
+tr.sum td{font-weight:700;background:var(--card)}
+.quiz{background:var(--card);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.quiz .row input{font:inherit;font-size:17px;width:120px;padding:6px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.ok{color:#1a9a5b;font-weight:700}.no{color:var(--red);font-weight:700}
+@media(min-width:761px){.scene{position:sticky;top:0;height:100vh}}
+@media(max-width:760px){.app{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="scene" aria-label="Tekenblad met krachten in punt A">
+    <div class="hud">
+      <div class="box place"><h1>Krachten samenstellen</h1><p>Sleep de pijlpunten om de krachten te veranderen.</p></div>
+      <div class="box read" id="read" aria-live="polite"></div>
+    </div>
+    <div class="stage"><svg id="svg" viewBox="0 0 700 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Krachtvectoren"></svg></div>
+  </section>
+
+  <section class="panel">
+    <a class="back" href="../index.html">← Alle applets</a>
+    <div>
+      <h2>Voorbeelden uit de cursus</h2>
+      <div class="row">
+        <button data-preset="zin">Zelfde richting en zin</button>
+        <button data-preset="tegen">Tegengestelde zin</button>
+        <button data-preset="haaks">Loodrecht op elkaar</button>
+        <button data-preset="ezel">De koppige ezel</button>
+        <button data-preset="boot">De boot</button>
+      </div>
+    </div>
+    <div>
+      <h2>Krachten in punt A</h2>
+      <div class="flist" id="flist"></div>
+      <div class="row" style="margin-top:8px"><button id="add">+ Kracht toevoegen</button></div>
+      <p class="hint">De hoek meet je vanaf de positieve x-as, tegen de wijzers van de klok in (naar rechts = 0°, naar boven = 90°).</p>
+    </div>
+    <div>
+      <h2>Schaal</h2>
+      <div class="chips" id="scales"></div>
+    </div>
+    <div>
+      <h2>Resulterende kracht</h2>
+      <div class="row">
+        <button data-method="none" aria-pressed="false">Niet tonen</button>
+        <button data-method="kop" aria-pressed="true">Kop-staartmethode</button>
+        <button data-method="par" aria-pressed="false">Parallellogrammethode</button>
+      </div>
+      <p class="hint" id="parhint" hidden>De parallellogrammethode tekenen we bij precies twee krachten. Bij meer krachten gebruikt de applet de kop-staartmethode.</p>
+    </div>
+    <div class="row">
+      <label class="tg"><input type="checkbox" id="tAx" checked> Assenstelsel tonen</label>
+      <label class="tg"><input type="checkbox" id="tAng" checked> Hoeken tonen</label>
+      <label class="tg"><input type="checkbox" id="tCmp"> Krachten ontbinden (x- en y-component)</label>
+      <label class="tg"><input type="checkbox" id="tCalc"> Berekening tonen</label>
+    </div>
+    <div id="calc" hidden>
+      <h2>Berekening met componenten</h2>
+      <div class="tblwrap"><table><thead><tr><th>Kracht</th><th>F (N)</th><th>α (°)</th><th>F<sub>x</sub> = F · cos α</th><th>F<sub>y</sub> = F · sin α</th></tr></thead><tbody id="tb"></tbody></table></div>
+      <p class="hint" id="calcres"></p>
+    </div>
+    <div class="quiz">
+      <h2 style="margin:0">Oefenen</h2>
+      <p class="hint" style="margin:0">Je krijgt willekeurige krachten. Bepaal de resulterende kracht door te tekenen of te rekenen, en vul je antwoord in.</p>
+      <div class="row"><button class="primary" id="qnew">Nieuwe opgave</button><button id="qsol" disabled>Toon oplossing</button></div>
+      <div class="row" id="qin" hidden>
+        <label>F<sub>r</sub> (N) <input id="qF" inputmode="decimal"></label>
+        <label>hoek (°) <input id="qA" inputmode="decimal"></label>
+        <button id="qchk">Controleer</button>
+      </div>
+      <p id="qres" style="margin:0"></p>
+    </div>
+  </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=(x,n=1)=>x.toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
+const COLS=["#1f5fbf","#1a9a5b","#d17a00","#7a3fb0"],RC="#a3172e";
+const SCALES=[1,2,5,10,20,50,100]; // N per cm
+const CM=40,AX=330,AY=300;       // 40 svg-eenheden per cm; aangrijpingspunt A
+let forces=[{F:30,a:0},{F:20,a:60}],scale=10,method="kop",quiz=null,drag=null;
+const rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI;
+const comp=f=>({x:f.F*Math.cos(rad(f.a)),y:f.F*Math.sin(rad(f.a))});
+function result(){let x=0,y=0;for(const f of forces){const c=comp(f);x+=c.x;y+=c.y}let a=deg(Math.atan2(y,x));if(a<0)a+=360;return {x,y,F:Math.hypot(x,y),a}}
+const toS=(x,y)=>({x:AX+x/scale*CM,y:AY-y/scale*CM}); // newton → svg (y omhoog)
+// ---------- tekenen ----------
+function arrow(p,q,c,w=4,dash=""){const dx=q.x-p.x,dy=q.y-p.y,L=Math.hypot(dx,dy);if(L<2)return "";const ux=dx/L,uy=dy/L,h=Math.min(16,L*.45),bx=q.x-ux*h,by=q.y-uy*h;
+  return `<line x1="${p.x}" y1="${p.y}" x2="${bx}" y2="${by}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" ${dash?`stroke-dasharray="${dash}"`:""}/><path d="M${q.x} ${q.y} L${bx-uy*h*.45} ${by+ux*h*.45} L${bx+uy*h*.45} ${by-ux*h*.45}Z" fill="${c}"/>`}
+function vlab(x,y,c,sub,size=20){ // F met vectorpijltje en index
+  return `<g transform="translate(${x} ${y})"><rect x="-6" y="-${size+6}" width="${size*1.6+12}" height="${size+14}" rx="5" fill="#fff" fill-opacity=".85"/><line x1="0" x2="${size*.62}" y1="-${size*.95}" y2="-${size*.95}" stroke="${c}" stroke-width="1.8"/><path d="M${size*.62+3} -${size*.95} l-6 -3.5 v7z" fill="${c}"/>
+   <text x="0" y="0" font-size="${size}" font-weight="700" font-style="italic" fill="${c}">F<tspan font-size="${size*.62}" dy="4" font-style="normal">${sub}</tspan></text></g>`}
+function draw(){
+  const svg=$("svg"),R=result(),show=!quiz||quiz.solved;let o="";
+  // ruitjespapier
+  o+=`<rect width="700" height="560" fill="#fbfcfd"/>`;
+  for(let x=AX%CM;x<=700;x+=CM)o+=`<line x1="${x}" x2="${x}" y1="0" y2="560" stroke="#dfe6ec" stroke-width="1"/>`;
+  for(let y=AY%CM;y<=560;y+=CM)o+=`<line x1="0" x2="700" y1="${y}" y2="${y}" stroke="#dfe6ec" stroke-width="1"/>`;
+  if($("tAx").checked){o+=arrow({x:20,y:AY},{x:690,y:AY},"#8a96a6",1.6)+arrow({x:AX,y:550},{x:AX,y:12},"#8a96a6",1.6)+`<text x="680" y="${AY+22}" font-size="16" font-style="italic" fill="#5d636b">x</text><text x="${AX+10}" y="24" font-size="16" font-style="italic" fill="#5d636b">y</text>`}
+  // schaalbalk
+  o+=`<g transform="translate(24 530)"><line x1="0" x2="${CM}" y1="0" y2="0" stroke="#15171a" stroke-width="3"/><line x1="0" x2="0" y1="-6" y2="6" stroke="#15171a" stroke-width="2"/><line x1="${CM}" x2="${CM}" y1="-6" y2="6" stroke="#15171a" stroke-width="2"/><text x="${CM+8}" y="5" font-size="14" font-weight="700" fill="#15171a">1 cm ≙ ${scale} N</text></g>`;
+  const tips=forces.map(f=>{const c=comp(f);return toS(c.x,c.y)});
+  // componenten
+  if($("tCmp").checked)forces.forEach((f,i)=>{const c=comp(f),px=toS(c.x,0),py=toS(0,c.y),t=tips[i];
+    o+=`<line x1="${t.x}" y1="${t.y}" x2="${px.x}" y2="${px.y}" stroke="${COLS[i]}" stroke-width="1" stroke-dasharray="3 4"/><line x1="${t.x}" y1="${t.y}" x2="${py.x}" y2="${py.y}" stroke="${COLS[i]}" stroke-width="1" stroke-dasharray="3 4"/>`;
+    o+=arrow({x:AX,y:AY},px,COLS[i],3,"8 5")+arrow({x:AX,y:AY},py,COLS[i],3,"8 5");
+    if(Math.abs(px.x-AX)>30)o+=`<text x="${(AX+px.x)/2}" y="${AY+(c.y>=0?20:-10)+i*0}" text-anchor="middle" font-size="14" font-weight="700" font-style="italic" fill="${COLS[i]}">F<tspan font-size="10" dy="3" font-style="normal">${i+1}x</tspan></text>`;
+    if(Math.abs(py.y-AY)>30)o+=`<text x="${AX+(c.x>=0?-8:8)}" y="${(AY+py.y)/2}" text-anchor="${c.x>=0?"end":"start"}" font-size="14" font-weight="700" font-style="italic" fill="${COLS[i]}">F<tspan font-size="10" dy="3" font-style="normal">${i+1}y</tspan></text>`});
+  // constructie van de resultante
+  const useMethod=show?method:"none",par=useMethod=="par"&&forces.length==2;
+  if(useMethod!="none"&&forces.length>1){
+    if(par){o+=`<line x1="${tips[0].x}" y1="${tips[0].y}" x2="${toS(R.x,R.y).x}" y2="${toS(R.x,R.y).y}" stroke="#5d636b" stroke-width="1.8" stroke-dasharray="7 6"/><line x1="${tips[1].x}" y1="${tips[1].y}" x2="${toS(R.x,R.y).x}" y2="${toS(R.x,R.y).y}" stroke="#5d636b" stroke-width="1.8" stroke-dasharray="7 6"/>`}
+    else{let sx=0,sy=0;forces.forEach((f,i)=>{const c=comp(f);if(i>0){o+=`<g opacity=".55">${arrow(toS(sx,sy),toS(sx+c.x,sy+c.y),COLS[i],3.5)}</g>`}sx+=c.x;sy+=c.y})}}
+  // krachten zelf
+  forces.forEach((f,i)=>{o+=arrow({x:AX,y:AY},tips[i],COLS[i],4.5)});
+  // resultante
+  if(useMethod!="none"&&forces.length>0&&R.F>.01){const rt=toS(R.x,R.y);o+=arrow({x:AX,y:AY},rt,RC,5.5);
+    if($("tCmp").checked&&forces.length>1){const px=toS(R.x,0),py=toS(0,R.y);o+=`<g opacity=".8">${arrow({x:AX,y:AY},px,RC,2.5,"4 4")}${arrow({x:AX,y:AY},py,RC,2.5,"4 4")}</g>`}
+    const lx=rt.x+(R.x>=0?12:-48),ly=rt.y+(R.y>=0?-8:28);o+=vlab(lx,ly,RC,"r")}
+  // hoeken
+  if($("tAng").checked)forces.forEach((f,i)=>{const r=26+i*14,a=rad(f.a),large=f.a>180?1:0;if(f.F<.01||f.a<1)return;
+    o+=`<path d="M${AX+r} ${AY} A${r} ${r} 0 ${large} 0 ${AX+r*Math.cos(a)} ${AY-r*Math.sin(a)}" fill="none" stroke="${COLS[i]}" stroke-width="1.6"/>`;
+    const am=a/2;o+=`<text x="${AX+(r+16)*Math.cos(am)}" y="${AY-(r+16)*Math.sin(am)+5}" text-anchor="middle" font-size="13" font-weight="700" fill="${COLS[i]}">${fmt(f.a,0)}°</text>`});
+  // labels en sleepknoppen
+  forces.forEach((f,i)=>{const t=tips[i],c=comp(f),L=Math.hypot(t.x-AX,t.y-AY)||1;
+    o+=vlab(t.x+(t.x-AX)/L*16+(c.x>=0?2:-36),t.y+(t.y-AY)/L*16+(c.y>=0?0:20),COLS[i],i+1);
+    o+=`<circle data-tip="${i}" cx="${t.x}" cy="${t.y}" r="14" fill="${COLS[i]}" fill-opacity=".16" stroke="${COLS[i]}" stroke-width="1.5" style="cursor:grab"/>`});
+  o+=`<circle cx="${AX}" cy="${AY}" r="6" fill="#15171a"/><text x="${AX-12}" y="${AY+24}" font-size="17" font-weight="700" fill="#15171a">A</text>`;
+  svg.innerHTML=o;
+  // uitlezing
+  let h=forces.map((f,i)=>`<span><small>Kracht ${i+1}</small><span class="mid" style="color:${COLS[i]}">F${["₁","₂","₃","₄"][i]} = ${fmt(f.F,0)} N · ${fmt(f.a,0)}°</span></span>`).join("");
+  h+=show&&method!="none"?`<span><small>Resulterende kracht</small><span class="big">F<sub>r</sub> = ${fmt(R.F)} N</span></span><span><small>Hoek met de x-as</small><span class="mid" style="color:${RC}">${fmt(R.a)}°</span></span>`:quiz&&!quiz.solved?`<span><small>Resulterende kracht</small><span class="big">?</span></span>`:"";
+  $("read").innerHTML=h;
+  $("parhint").hidden=!(method=="par"&&forces.length!=2);
+  calc(R,show);
+}
+function calc(R,show){$("calc").hidden=!$("tCalc").checked;
+  $("tb").innerHTML=forces.map((f,i)=>{const c=comp(f);return `<tr><td style="color:${COLS[i]};font-weight:700">F${i+1}</td><td>${fmt(f.F,0)}</td><td>${fmt(f.a,0)}</td><td>${fmt(c.x,2)}</td><td>${fmt(c.y,2)}</td></tr>`}).join("")+
+   (show?`<tr class="sum"><td>som</td><td></td><td></td><td>F<sub>rx</sub> = ${fmt(R.x,2)}</td><td>F<sub>ry</sub> = ${fmt(R.y,2)}</td></tr>`:"");
+  $("calcres").innerHTML=show?`F<sub>r</sub> = √(F<sub>rx</sub>² + F<sub>ry</sub>²) = √(${fmt(R.x,2)}² + ${fmt(R.y,2)}²) = <b>${fmt(R.F)} N</b>`:"Bereken eerst zelf de som van de componenten.";}
+function list(){
+  $("flist").innerHTML=forces.map((f,i)=>`<div class="frow"><b style="color:${COLS[i]}"><span class="vec">F</span><sub>${i+1}</sub></b>
+    <label>grootte (N)<input data-f="${i}" data-k="F" type="number" min="0" step="1" value="${fmt(f.F,0).replace(",",".")}" ${quiz&&!quiz.solved?"disabled":""}></label>
+    <label>hoek (°)<input data-f="${i}" data-k="a" type="number" min="0" max="359" step="1" value="${fmt(f.a,0).replace(",",".")}" ${quiz&&!quiz.solved?"disabled":""}></label>
+    <button data-del="${i}" ${forces.length<=1||quiz&&!quiz.solved?"disabled":""} aria-label="Kracht ${i+1} verwijderen">✕</button></div>`).join("");
+  $("add").disabled=forces.length>=4||!!(quiz&&!quiz.solved);
+  $("scales").innerHTML=SCALES.map(s=>`<button data-scale="${s}" aria-pressed="${s==scale}">1 cm ≙ ${s} N</button>`).join("");
+  document.querySelectorAll("[data-method]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.method==method));
+}
+function refresh(){list();draw()}
+// ---------- bediening ----------
+document.addEventListener("input",e=>{const t=e.target;if(t.dataset.f==null)return;const f=forces[+t.dataset.f],v=parseFloat(t.value);if(isNaN(v))return;
+  if(t.dataset.k=="F")f.F=Math.max(0,v);else f.a=((v%360)+360)%360;draw()});
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.del!=null){forces.splice(+d.del,1);refresh()}
+  else if(d.scale){scale=+d.scale;refresh()}
+  else if(d.method){method=d.method;refresh()}
+  else if(d.preset){quiz=null;$("qin").hidden=true;$("qres").textContent="";$("qsol").disabled=true;
+    ({zin:()=>{forces=[{F:10,a:0},{F:5,a:0}];scale=2},tegen:()=>{forces=[{F:4,a:0},{F:1,a:180}];scale=1},haaks:()=>{forces=[{F:50,a:0},{F:30,a:90}];scale=10},
+      ezel:()=>{forces=[{F:120,a:60},{F:80,a:105}];scale=20},boot:()=>{forces=[{F:40,a:45},{F:30,a:323}];scale=10}})[d.preset]();
+    if(d.preset=="ezel")$("tCalc").checked=true;refresh()}});
+$("add").onclick=()=>{if(forces.length<4){forces.push({F:20,a:(forces.length*70)%360});refresh()}};
+["tAx","tAng","tCmp","tCalc"].forEach(id=>$(id).addEventListener("change",draw));
+// pijlpunt slepen
+const svg=$("svg");
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+svg.addEventListener("pointerdown",e=>{const c=e.target.closest("[data-tip]");if(!c||(quiz&&!quiz.solved))return;drag=+c.dataset.tip;svg.setPointerCapture(e.pointerId);e.preventDefault()});
+svg.addEventListener("pointermove",e=>{if(drag==null)return;const q=pt(e),x=(q.x-AX)/CM*scale,y=(AY-q.y)/CM*scale;const f=forces[drag];
+  f.F=Math.round(Math.hypot(x,y));let a=Math.round(deg(Math.atan2(y,x)));f.a=(a+360)%360;draw();
+  const inp=document.querySelectorAll(`[data-f="${drag}"]`);inp[0].value=f.F;inp[1].value=f.a});
+["pointerup","pointercancel"].forEach(t=>svg.addEventListener(t,()=>drag=null));
+// ---------- oefenen ----------
+const rnd=(a,b,s)=>a+Math.floor(Math.random()*((b-a)/s+1))*s;
+$("qnew").onclick=()=>{const a1=rnd(0,90,15),a2=a1+rnd(30,150,15);forces=[{F:rnd(10,60,5),a:a1},{F:rnd(10,60,5),a:a2%360}];
+  if(Math.random()<.35)forces.push({F:rnd(10,40,5),a:rnd(180,330,15)});scale=10;quiz={solved:false};
+  $("qin").hidden=false;$("qF").value="";$("qA").value="";$("qres").textContent="";$("qsol").disabled=false;$("tCalc").checked=false;refresh()};
+$("qchk").onclick=()=>{const R=result(),F=parseFloat($("qF").value.replace(",",".")),A=parseFloat($("qA").value.replace(",","."));
+  if(isNaN(F)){$("qres").innerHTML=`<span class="no">Vul eerst de grootte van F<sub>r</sub> in.</span>`;return}
+  const okF=Math.abs(F-R.F)<=Math.max(1,R.F*.04),dA=isNaN(A)?null:Math.abs(((A-R.a)%360+540)%360-180),okA=dA!=null&&dA<=3;
+  $("qres").innerHTML=(okF?`<span class="ok">De grootte klopt!</span>`:`<span class="no">De grootte klopt nog niet.</span>`)+" "+(dA==null?"":okA?`<span class="ok">De hoek klopt!</span>`:`<span class="no">De hoek klopt nog niet.</span>`)};
+$("qsol").onclick=()=>{if(!quiz)return;quiz.solved=true;$("qsol").disabled=true;const R=result();$("qres").innerHTML=`Oplossing: F<sub>r</sub> = <b>${fmt(R.F)} N</b> onder een hoek van <b>${fmt(R.a)}°</b> met de x-as.`;refresh()};
+refresh();
+}
+</script>
+</body>
+</html>

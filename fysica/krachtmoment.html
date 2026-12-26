@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Krachtmoment en hefboom</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: helder klaslabo, groot leesbaar op een beamer
+IDEA: een hefboom met gaatjes om massa's aan te hangen, en een wip met twee kinderen; de momentwet bepaalt of de balk kantelt
+LAYOUT: scène links, bediening rechts; onder 760px gestapeld (zelfde opbouw als de andere applets)
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eef0f2);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dde1e6,#2d3238);--card:light-dark(#f4f6f8,#1b1e22);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:100vh}
+.scene{display:flex;flex-direction:column;background:linear-gradient(#eef3f6,#dde6ec);min-height:600px}
+.hud{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 0}
+.box{background:rgba(255,255,255,.96);color:#15171a;border-radius:12px;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.place h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1}
+.place p{margin:4px 0 0;font-size:15px;max-width:32ch}
+.read{text-align:right;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;gap:2px}
+.read small{display:block;font-size:13px;color:#5d636b}
+.read .mid{font-size:clamp(15px,1.8vw,19px);font-weight:700;white-space:nowrap}
+.read .st{font-size:clamp(15px,1.8vw,18px);font-weight:700}
+.stage{position:relative;flex:1;min-height:440px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none}
+.panel{padding:20px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;gap:18px}
+.back{color:var(--mut);font-size:14px;text-decoration:none}.back:hover{color:var(--ink);text-decoration:underline}
+h2{font-size:17px;margin:0 0 8px}
+.row,.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.sl label{font-weight:700}
+.sl output{font-variant-numeric:tabular-nums;color:var(--mut)}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--red);height:32px}
+.hint{color:var(--mut);font-size:14px;margin:6px 0 0}
+label.tg{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+label.tg input{width:22px;height:22px;accent-color:var(--red)}
+.tblwrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:14px;color:var(--mut);font-weight:700}
+tr.sum td{font-weight:700;background:var(--card)}
+.empty td{text-align:left;color:var(--mut);white-space:normal}
+.formula{font-size:19px;font-weight:700;background:var(--card);border-radius:10px;padding:10px 14px;display:flex;flex-direction:column;gap:4px}
+.cw{color:#1f5fbf}.ccw{color:#d17a00}
+@media(min-width:761px){.scene{position:sticky;top:0;height:100vh}}
+@media(max-width:760px){.app{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="scene" aria-label="Hefboom">
+    <div class="hud">
+      <div class="box place"><h1 id="title"></h1><p id="sub"></p></div>
+      <div class="box read" id="read" aria-live="polite"></div>
+    </div>
+    <div class="stage"><svg id="svg" viewBox="0 0 700 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Hefboom met krachten"></svg></div>
+  </section>
+
+  <section class="panel">
+    <a class="back" href="../index.html">← Alle applets</a>
+    <div>
+      <h2>Situatie</h2>
+      <div class="row"><button data-mode="balk" aria-pressed="true">Hefboom met massa's</button><button data-mode="wip" aria-pressed="false">Wip</button></div>
+    </div>
+    <div id="pb">
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div><h2>Kies een massa en klik op een gaatje</h2><div class="chips" id="tray"></div>
+          <p class="hint">Klik op een massa aan de balk om ze weer weg te nemen. De gaatjes liggen om de 10 cm.</p></div>
+        <div class="row"><button id="clearB">Alle massa's wegnemen</button></div>
+      </div>
+    </div>
+    <div id="pw" hidden>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="sl"><label for="mL">Massa kind links</label><output id="oL"></output><input type="range" id="mL" min="10" max="80" step="1" value="20"></div>
+        <div class="sl"><label for="mR">Massa kind rechts</label><output id="oR"></output><input type="range" id="mR" min="10" max="80" step="1" value="60"></div>
+        <p class="hint" style="margin:-6px 0 0">Sleep de kinderen over de wip om hun afstand tot het draaipunt te veranderen.</p>
+        <div class="row"><button id="ex63">Oefening 63: waar moet jij zitten?</button></div>
+      </div>
+    </div>
+    <div class="row">
+      <label class="tg"><input type="checkbox" id="tHold" checked> Balk vasthouden (niet laten kantelen)</label>
+    </div>
+    <div class="row">
+      <label class="tg"><input type="checkbox" id="tF" checked> Krachten tekenen</label>
+      <label class="tg"><input type="checkbox" id="tD" checked> Krachtarmen tonen</label>
+      <label class="tg"><input type="checkbox" id="tM" checked> Momenten tonen</label>
+      <label class="tg"><input type="checkbox" id="tFo"> Formules tonen</label>
+    </div>
+    <div class="formula" id="formula" hidden><span>M = F · d</span><span>evenwicht: ΣM<sub>wijzerzin</sub> = ΣM<sub>tegenwijzerzin</sub></span><span style="font-size:16px;font-weight:400">F = m · g met g = 9,81 N/kg; d = krachtarm in m</span></div>
+    <div>
+      <h2>Momenten</h2>
+      <div class="tblwrap"><table><thead><tr><th>Kracht</th><th>m (kg)</th><th>F (N)</th><th>d (m)</th><th>M (N·m)</th><th>draaizin</th></tr></thead><tbody id="tb"></tbody></table></div>
+    </div>
+  </section>
+</div>
+<script>
+{
+const G=9.81,$=id=>document.getElementById(id);
+const fmt=(x,n=2)=>x.toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
+const MASSES=[.05,.1,.2,.5],MC={.05:"#9aa3ad",.1:"#7d8a94",.2:"#5d6a74",.5:"#3a3f45"};
+const CW="#1f5fbf",CCW="#d17a00";
+let mode="balk",sel=.1,holes={},phi=0,kids={L:{m:20,d:2},R:{m:60,d:1}},dragKid=null;
+const PX=350,PY=280; // draaipunt
+$("tray").innerHTML=MASSES.map(m=>`<button data-m="${m}" aria-pressed="${m==sel}">${m<1?m*1000+" g":m+" kg"}</button>`).join("");
+// lijst van krachten: d in m (negatief = links), m in kg
+function forces(){if(mode=="balk")return Object.entries(holes).filter(([k,a])=>a.length).map(([k,a])=>({d:+k/100,m:a.reduce((s,x)=>s+x,0),name:"F bij "+Math.abs(+k)+" cm "+(+k<0?"links":"rechts")}));
+  return [{d:-kids.L.d,m:kids.L.m,name:"kind links"},{d:kids.R.d,m:kids.R.m,name:"kind rechts"}]}
+function moments(){let cw=0,ccw=0;for(const f of forces()){const M=f.m*G*Math.abs(f.d);if(f.d>0)cw+=M;else ccw+=M}return {cw,ccw}}
+const balanced=M=>Math.abs(M.cw-M.ccw)<=(mode=="wip"?.01*Math.max(M.cw,M.ccw):1e-9);
+const rotP=(x,y)=>{const a=phi*Math.PI/180;return {x:PX+x*Math.cos(a)-y*Math.sin(a),y:PY+x*Math.sin(a)+y*Math.cos(a)}};
+function arrowV(x,y,len,c){if(len<2)return "";const h=Math.min(13,len*.45);return `<line x1="${x}" y1="${y}" x2="${x}" y2="${y+len-h*.8}" stroke="${c}" stroke-width="4" stroke-linecap="round"/><path d="M${x} ${y+len} l-7 ${-h} h14z" fill="${c}"/>`}
+function draw(){
+  const svg=$("svg"),M=moments(),fs=forces();let o="";
+  const scale=mode=="balk"?5.4:140; // px per cm (balk) of px per m (wip)
+  const half=mode=="balk"?50*scale:2.1*scale;
+  o+=`<rect x="-200" y="${mode=="balk"?470:430}" width="1100" height="200" fill="#c9cfd4"/>`;
+  // steun
+  if(mode=="balk")o+=`<path d="M${PX} ${PY} L${PX-40} 470 L${PX+40} 470Z" fill="#8a96a6"/><rect x="${PX-70}" y="466" width="140" height="8" fill="#5d636b"/>`;
+  else o+=`<path d="M${PX} ${PY+10} L${PX-55} 430 L${PX+55} 430Z" fill="#d17a00" stroke="#9a5a12" stroke-width="2"/>`;
+  // balk
+  const a1=rotP(-half,-8),a2=rotP(half,-8),a3=rotP(half,8),a4=rotP(-half,8);
+  o+=`<path d="M${a1.x} ${a1.y} L${a2.x} ${a2.y} L${a3.x} ${a3.y} L${a4.x} ${a4.y}Z" fill="${mode=="balk"?"#c8a06a":"#4fa7d6"}" stroke="${mode=="balk"?"#8a6a3a":"#1f5f8a"}" stroke-width="2"/>`;
+  if(mode=="balk"){for(let k=-50;k<=50;k+=10){if(!k)continue;const p=rotP(k*scale,0);o+=`<circle data-h="${k}" cx="${p.x}" cy="${p.y}" r="6" fill="#fff" stroke="#5d636b" stroke-width="1.5" style="cursor:pointer"/>`;
+      const q=rotP(k*scale,-18);o+=`<text x="${q.x}" y="${q.y}" text-anchor="middle" font-size="11" fill="#5d636b">${Math.abs(k)}</text>`}
+    const q=rotP(0,-18);o+=`<text x="${q.x}" y="${q.y}" text-anchor="middle" font-size="11" fill="#5d636b">cm</text>`;
+    // massa's hangen verticaal onder het gaatje
+    for(const [k,arr] of Object.entries(holes)){if(!arr.length)continue;const p=rotP(+k*scale,0);let y=p.y+8;o+=`<g data-stack="${k}" style="cursor:pointer"><line x1="${p.x}" y1="${p.y}" x2="${p.x}" y2="${y+12}" stroke="#3a3f45" stroke-width="2"/>`;y+=12;
+      for(const m of arr){const h=m>=.5?30:m>=.2?22:m>=.1?18:14,w=h+10;o+=`<rect x="${p.x-w/2}" y="${y}" width="${w}" height="${h}" rx="3" fill="${MC[m]}" stroke="#15171a"/><text x="${p.x}" y="${y+h/2+4}" text-anchor="middle" font-size="${h<18?8:10}" font-weight="700" fill="#fff">${m*1000}g</text>`;y+=h+2}
+      o+=`</g>`}}
+  else{for(const s of ["L","R"]){const kd=kids[s],x=(s=="L"?-1:1)*kd.d*scale,p=rotP(x,-8),c=s=="L"?CCW:CW,sz=14+kd.m/6;
+      o+=`<g data-kid="${s}" style="cursor:ew-resize"><circle cx="${p.x}" cy="${p.y-sz*3.2}" r="${sz*.55}" fill="#f2c9a0" stroke="#a8784a" stroke-width="2"/><rect x="${p.x-sz*.6}" y="${p.y-sz*2.6}" width="${sz*1.2}" height="${sz*2.2}" rx="${sz*.4}" fill="${c}"/>
+        <rect x="${p.x-sz}" y="${p.y-sz*.6}" width="${sz*2}" height="${sz*.6}" rx="4" fill="#3a3f45"/><text x="${p.x}" y="${p.y-sz*3.2-sz*.8}" text-anchor="middle" font-size="14" font-weight="700" fill="#15171a">${kd.m} kg</text></g>`}
+    for(let k=-2;k<=2;k+=.5){if(!k)continue;const q=rotP(k*scale,22);o+=`<text x="${q.x}" y="${q.y}" text-anchor="middle" font-size="11" fill="#5d636b">${fmt(Math.abs(k),1)} m</text>`}}
+  o+=`<circle cx="${PX}" cy="${PY}" r="7" fill="#15171a"/><text x="${PX-14}" y="${PY+22}" font-size="15" font-weight="700" fill="#15171a">o</text>`;
+  // krachten en krachtarmen
+  const u=mode=="balk"?80/Math.max(...fs.map(f=>f.m*G),2):110/Math.max(...fs.map(f=>f.m*G),1);
+  fs.forEach(f=>{const x=f.d*(mode=="balk"?100*scale:scale),p=rotP(x,mode=="balk"?0:-8),c=f.d<0?CCW:CW,F=f.m*G;
+    if($("tF").checked){const y0=mode=="balk"?p.y:p.y;o+=`<g opacity=".95">${arrowV(p.x,y0,F*u,c)}</g><text x="${p.x+8}" y="${y0+F*u-2}" font-size="13" font-weight="700" font-style="italic" fill="${c}">F = ${fmt(F,2)} N</text>`}
+    if($("tD").checked){const yy=mode=="balk"?505:470;o+=`<line x1="${p.x}" y1="${p.y}" x2="${p.x}" y2="${yy+8}" stroke="${c}" stroke-width="1.2" stroke-dasharray="4 4"/>`;
+      o+=`<line x1="${PX}" y1="${yy}" x2="${p.x}" y2="${yy}" stroke="${c}" stroke-width="2"/><path d="M${p.x} ${yy} l${f.d<0?8:-8} -5 v10z" fill="${c}"/><text x="${(PX+p.x)/2}" y="${yy+(f.d<0?18:-6)+0}" text-anchor="middle" font-size="12" font-weight="700" fill="${c}">d = ${fmt(Math.abs(f.d),2)} m</text>`}});
+  if($("tD").checked&&fs.length)o+=`<line x1="${PX}" y1="${PY}" x2="${PX}" y2="${mode=="balk"?515:480}" stroke="#15171a" stroke-width="1.2" stroke-dasharray="4 4"/>`;
+  // draaizin-pijlen
+  if($("tM").checked){const arc=(cx,r,cw,c,val)=>{const a0=cw?-150:-30,a1=cw?-30:-150,p0={x:cx+r*Math.cos(a0*Math.PI/180),y:PY-90+r*Math.sin(a0*Math.PI/180)},p1={x:cx+r*Math.cos(a1*Math.PI/180),y:PY-90+r*Math.sin(a1*Math.PI/180)};
+      return `<path d="M${p0.x} ${p0.y} A${r} ${r} 0 0 ${cw?1:0} ${p1.x} ${p1.y}" fill="none" stroke="${c}" stroke-width="3"/><path d="M${p1.x} ${p1.y} l${cw?-2:2} -11 l${cw?9:-9} 6z" fill="${c}"/><text x="${cx}" y="${PY-90-r-8}" text-anchor="middle" font-size="14" font-weight="700" fill="${c}">${val}</text>`};
+    o+=arc(PX-170,40,false,CCW,`M = ${fmt(M.ccw,2)} N·m`)+arc(PX+170,40,true,CW,`M = ${fmt(M.cw,2)} N·m`)}
+  svg.innerHTML=o;
+  // uitlezing
+  const diff=M.cw-M.ccw,bal=balanced(M);
+  $("read").innerHTML=`<span><small>ΣM tegenwijzerzin</small><span class="mid ccw">${fmt(M.ccw,2)} N·m</span></span><span><small>ΣM wijzerzin</small><span class="mid cw">${fmt(M.cw,2)} N·m</span></span>
+    <span class="st" style="color:${bal?"#1a9a5b":"#e4002b"}">${bal?(Math.abs(diff)<1e-9?"Rotatie-evenwicht: de momenten zijn gelijk":"Nagenoeg rotatie-evenwicht: de momenten verschillen minder dan 1 %"):diff>0?"Resulterend moment in wijzerzin":"Resulterend moment in tegenwijzerzin"}</span>`;
+  // tabel
+  $("tb").innerHTML=fs.length?fs.map(f=>{const F=f.m*G,Mm=F*Math.abs(f.d);return `<tr><td>${f.name}</td><td>${fmt(f.m,f.m<1?3:0)}</td><td>${fmt(F,2)}</td><td>${fmt(Math.abs(f.d),2)}</td><td>${fmt(Mm,2)}</td><td class="${f.d<0?"ccw":"cw"}">${f.d<0?"tegenwijzerzin":"wijzerzin"}</td></tr>`}).join("")+
+    `<tr class="sum"><td colspan="4">ΣM tegenwijzerzin / ΣM wijzerzin</td><td colspan="2"><span class="ccw">${fmt(M.ccw,2)}</span> / <span class="cw">${fmt(M.cw,2)}</span> N·m</td></tr>`
+    :`<tr class="empty"><td colspan="6">Hang massa's aan de balk.</td></tr>`;
+  $("oL").textContent=kids.L.m+" kg";$("oR").textContent=kids.R.m+" kg";
+}
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function loop(){const M=moments(),diff=M.cw-M.ccw,max=mode=="balk"?18:14;
+  const target=$("tHold").checked||balanced(M)?0:Math.sign(diff)*max;
+  if(Math.abs(target-phi)>.01){phi=reduce?target:phi+(target-phi)*.08}
+  draw();requestAnimationFrame(loop)}
+function setMode(m){mode=m;phi=0;document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode==m));$("pb").hidden=m!="balk";$("pw").hidden=m!="wip";
+  $("title").textContent=m=="balk"?"Hefboom met massa's":"Wip";$("sub").textContent=m=="balk"?"Hang massa's aan de balk. Wanneer is er evenwicht?":"Waar moeten de kinderen zitten om in evenwicht te zijn?"}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(b){const d=b.dataset;
+    if(d.mode)setMode(d.mode);else if(d.m){sel=+d.m;document.querySelectorAll("[data-m]").forEach(x=>x.setAttribute("aria-pressed",x==b))}}});
+$("clearB").onclick=()=>{holes={}};
+$("mL").oninput=e=>kids.L.m=+e.target.value;$("mR").oninput=e=>kids.R.m=+e.target.value;
+$("ex63").onclick=()=>{kids={L:{m:20,d:2},R:{m:60,d:1.2}};$("mL").value=20;$("mR").value=60;$("tHold").checked=true};
+$("tFo").onchange=()=>$("formula").hidden=!$("tFo").checked;
+// kinderen slepen
+const svg=$("svg");
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+svg.addEventListener("pointerdown",e=>{
+  // de tekening wordt elke frame vernieuwd: daarom reageren we op het indrukken, niet op een klik
+  const h=e.target.closest("[data-h]");if(h){const k=h.dataset.h;(holes[k]=holes[k]||[]).push(sel);if(holes[k].length>5)holes[k].shift();return}
+  const st=e.target.closest("[data-stack]");if(st){holes[st.dataset.stack].pop();return}
+  const k=e.target.closest("[data-kid]");if(!k)return;dragKid=k.dataset.kid;svg.setPointerCapture(e.pointerId);e.preventDefault()});
+svg.addEventListener("pointermove",e=>{if(!dragKid)return;const q=pt(e),x=(q.x-PX)/140*(dragKid=="L"?-1:1);kids[dragKid].d=Math.max(.2,Math.min(2,Math.round(x*100)/100))});
+["pointerup","pointercancel"].forEach(t=>svg.addEventListener(t,()=>dragKid=null));
+holes={"-30":[.2],"20":[.1,.2]};setMode("balk");requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

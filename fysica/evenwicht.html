@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zwaartepunt en evenwicht</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: helder klaslabo, groot leesbaar op een beamer
+IDEA: een voorwerp op een kantelende plank met zwaartelijn en steunvlak; en een fietswiel met een gewichtje voor stabiel en labiel evenwicht
+LAYOUT: scène links, bediening rechts; onder 760px gestapeld (zelfde opbouw als de andere applets)
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eef0f2);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dde1e6,#2d3238);--card:light-dark(#f4f6f8,#1b1e22);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min-height:100vh}
+.scene{display:flex;flex-direction:column;background:linear-gradient(#eef3f6,#dde6ec);min-height:600px}
+.hud{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 0}
+.box{background:rgba(255,255,255,.96);color:#15171a;border-radius:12px;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.place h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1}
+.place p{margin:4px 0 0;font-size:15px;max-width:32ch}
+.read{text-align:right;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;gap:2px}
+.read small{display:block;font-size:13px;color:#5d636b}
+.read .mid{font-size:clamp(15px,1.8vw,19px);font-weight:700;white-space:nowrap}
+.read .st{font-size:clamp(16px,2vw,20px);font-weight:700}
+.read .good{color:#1a9a5b}.read .bad{color:#e4002b}
+.stage{position:relative;flex:1;min-height:440px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none}
+.panel{padding:20px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;gap:18px}
+.back{color:var(--mut);font-size:14px;text-decoration:none}.back:hover{color:var(--ink);text-decoration:underline}
+h2{font-size:17px;margin:0 0 8px}
+.row,.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.sl label{font-weight:700}
+.sl output{font-variant-numeric:tabular-nums;color:var(--mut)}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--red);height:32px}
+.hint{color:var(--mut);font-size:14px;margin:6px 0 0}
+label.tg{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+label.tg input{width:22px;height:22px;accent-color:var(--red)}
+@media(min-width:761px){.scene{position:sticky;top:0;height:100vh}}
+@media(max-width:760px){.app{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="scene" aria-label="Proef over zwaartepunt en evenwicht">
+    <div class="hud">
+      <div class="box place"><h1 id="title"></h1><p id="sub"></p></div>
+      <div class="box read" id="read" aria-live="polite"></div>
+    </div>
+    <div class="stage"><svg id="svg" viewBox="0 0 700 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Voorwerp en evenwicht"></svg></div>
+  </section>
+
+  <section class="panel">
+    <a class="back" href="../index.html">← Alle applets</a>
+    <div>
+      <h2>Welke proef?</h2>
+      <div class="row"><button data-mode="kantel" aria-pressed="true">Omvallen op een helling</button><button data-mode="wiel" aria-pressed="false">Stabiel en labiel evenwicht</button></div>
+    </div>
+    <div id="pk">
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <div><h2>Voorwerp</h2><div class="chips" id="objs"></div></div>
+        <div class="sl"><label for="sb">Breedte van het steunvlak</label><output id="ob"></output><input type="range" id="sb" min="2" max="20" step="0.5" value="4"></div>
+        <div class="sl"><label for="sh">Hoogte van het voorwerp</label><output id="oh"></output><input type="range" id="sh" min="4" max="24" step="0.5" value="20"></div>
+        <div class="sl"><label for="sz">Hoogte van het zwaartepunt</label><output id="oz"></output><input type="range" id="sz" min="15" max="85" step="1" value="50"></div>
+        <p class="hint" style="margin:-8px 0 0">Een lager zwaartepunt krijg je bijvoorbeeld door het voorwerp onderaan te verzwaren.</p>
+        <div class="sl"><label for="sa">Hellingshoek van de plank</label><output id="oa"></output><input type="range" id="sa" min="0" max="60" step="1" value="0"></div>
+        <div class="row"><button class="primary" id="reset">Voorwerp rechtzetten</button></div>
+        <div class="row">
+          <label class="tg"><input type="checkbox" id="tL" checked> Zwaartelijn tonen</label>
+          <label class="tg"><input type="checkbox" id="tS" checked> Steunvlak tonen</label>
+          <label class="tg"><input type="checkbox" id="tK"> Kantelhoek tonen</label>
+        </div>
+        <p class="hint" style="margin:0">We nemen aan dat het voorwerp niet wegglijdt.</p>
+      </div>
+    </div>
+    <div id="pw" hidden>
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <div class="row"><button data-pos="top">Gewichtje bovenaan</button><button data-pos="bottom">Gewichtje onderaan</button></div>
+        <div class="row"><button class="primary" id="push">Geef een duwtje</button></div>
+        <div class="row">
+          <label class="tg"><input type="checkbox" id="tWZ" checked> Zwaartepunt en zwaartelijn tonen</label>
+        </div>
+        <p class="hint" style="margin:0">Het wiel draait rond zijn as (het ophangpunt). Het zwaartepunt van wiel en gewichtje samen ligt tussen de as en het gewichtje.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=(x,n=0)=>x.toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
+const OBJS=[{n:"Smalle buis",b:4,h:20,c:"#4f86d9",tube:1},{n:"Brede buis",b:10,h:20,c:"#1a9a5b",tube:1},{n:"Blok rechtop",b:6,h:16,c:"#d9a05a"},{n:"Blok liggend",b:16,h:6,c:"#d9a05a"},{n:"Fles",b:7,h:22,c:"#7fb8a0",tube:1}];
+let mode="kantel",obj=0,fall=0,fallV=0,fallen=false,drag=false;
+let th=Math.PI,om=0; // wiel: hoek van het gewichtje gemeten vanaf onderaan
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+$("objs").innerHTML=OBJS.map((o,i)=>`<button data-o="${i}" aria-pressed="${i==obj}">${o.n}</button>`).join("");
+const S=12; // svg-eenheden per cm
+function kantelParams(){const b=+$("sb").value,h=+$("sh").value,zf=+$("sz").value/100,a=+$("sa").value;const zg=h*zf,crit=Math.atan(b/2/zg)*180/Math.PI;return {b,h,zg,a,crit}}
+function drawKantel(){
+  const P=kantelParams(),o=OBJS[obj],ar=P.a*Math.PI/180;let s=`<rect x="-200" y="430" width="1100" height="200" fill="#c9cfd4"/>`;
+  const H={x:80,y:410},L=520,u={x:Math.cos(ar),y:-Math.sin(ar)},n={x:-Math.sin(ar),y:-Math.cos(ar)},E={x:H.x+u.x*L,y:H.y+u.y*L};
+  s+=`<path d="M${E.x-10} ${E.y+8} L${E.x-10} 430 L${E.x+10} 430 L${E.x+10} ${E.y+8}Z" fill="#8a96a6"/><circle cx="${H.x}" cy="${H.y}" r="8" fill="#5d636b"/>`;
+  s+=`<path d="M${H.x} ${H.y} L${E.x} ${E.y} L${E.x-n.x*14} ${E.y-n.y*14} L${H.x-n.x*14} ${H.y-n.y*14}Z" fill="#c8a06a" stroke="#8a6a3a" stroke-width="2"/>`;
+  s+=`<circle data-end cx="${E.x}" cy="${E.y}" r="16" fill="#e4002b" fill-opacity=".15" stroke="#e4002b" stroke-width="2" style="cursor:ns-resize"/><text x="${E.x+20}" y="${E.y+5}" font-size="12" fill="#5d636b">sleep ↕</text>`;
+  // voorwerp: draait (bij omvallen) rond de onderste hoek aan de dalkant
+  const bw=P.b*S,bh=P.h*S,mid={x:H.x+u.x*300,y:H.y+u.y*300},piv={x:mid.x-u.x*bw/2,y:mid.y-u.y*bw/2};
+  const tot=-P.a+fall; // graden, positief = met de klok mee in svg → we kantelen naar links (tegen de klok in)
+  s+=`<g transform="translate(${piv.x} ${piv.y}) rotate(${-P.a-fall})">`;
+  if(o.tube){s+=`<rect x="0" y="${-bh}" width="${bw}" height="${bh}" rx="${Math.min(10,bw/4)}" fill="${o.c}" stroke="#2c3036" stroke-width="2"/><ellipse cx="${bw/2}" cy="${-bh}" rx="${bw/2}" ry="${Math.min(8,bw/6)}" fill="#fff" fill-opacity=".5" stroke="#2c3036" stroke-width="1.5"/>`}
+  else s+=`<rect x="0" y="${-bh}" width="${bw}" height="${bh}" rx="3" fill="${o.c}" stroke="#8a6a3a" stroke-width="2"/>`;
+  if(P.zg<P.h*.45)s+=`<rect x="1" y="${-bh*.25}" width="${bw-2}" height="${bh*.25-1}" fill="#3a3f45" opacity=".55"/>`;
+  if($("tS").checked)s+=`<line x1="0" y1="0" x2="${bw}" y2="0" stroke="#1f6fd1" stroke-width="7" stroke-linecap="round" opacity=".8"/>`;
+  s+=`</g>`;
+  // zwaartepunt in wereldcoördinaten
+  const rot=(-P.a-fall)*Math.PI/180,lx=bw/2,ly=-P.zg*S,Z={x:piv.x+lx*Math.cos(rot)-ly*Math.sin(rot),y:piv.y+lx*Math.sin(rot)+ly*Math.cos(rot)};
+  if($("tL").checked){const inside=!fallen;s+=`<line x1="${Z.x}" y1="${Z.y}" x2="${Z.x}" y2="430" stroke="${inside?"#1a9a5b":"#e4002b"}" stroke-width="2.5" stroke-dasharray="8 6"/>`}
+  s+=`<circle cx="${Z.x}" cy="${Z.y}" r="7" fill="#e4002b" stroke="#fff" stroke-width="2"/><text x="${Z.x+11}" y="${Z.y-8}" font-size="16" font-weight="700" fill="#15171a">Z</text>`;
+  if($("tS").checked&&!fallen)s+=`<text x="${mid.x+n.x*-18}" y="${mid.y-n.y*-18+14}" text-anchor="middle" font-size="12" font-weight="700" fill="#1f6fd1">steunvlak</text>`;
+  if(P.a>0){const r=60;s+=`<path d="M${H.x+r} ${H.y} A${r} ${r} 0 0 0 ${H.x+r*u.x} ${H.y+r*u.y}" fill="none" stroke="#15171a" stroke-width="1.5"/><text x="${H.x+r+8}" y="${H.y-6}" font-size="15" font-weight="700" fill="#15171a">${P.a}°</text>`}
+  $("svg").innerHTML=s;
+  const st=fallen?`<span class="st bad">Valt om: de zwaartelijn valt buiten het steunvlak</span>`:`<span class="st good">Blijft staan: de zwaartelijn valt binnen het steunvlak</span>`;
+  $("read").innerHTML=`<span><small>Hellingshoek</small><span class="mid">${P.a}°</span></span>${$("tK").checked?`<span><small>Kantelhoek (valt om vanaf)</small><span class="mid">${fmt(P.crit,1)}°</span></span>`:""}${st}`;
+  $("ob").textContent=fmt(P.b,1)+" cm";$("oh").textContent=fmt(P.h,1)+" cm";$("oz").textContent=fmt(P.zg,1)+" cm ("+$("sz").value+" %)";$("oa").textContent=P.a+"°";
+}
+function drawWiel(){
+  const cx=350,cy=270,R=130,M=1,mw=.6,wx=cx+Math.sin(th)*(R-14),wy=cy+Math.cos(th)*(R-14),f=mw/(M+mw),Z={x:cx+(wx-cx)*f,y:cy+(wy-cy)*f};
+  let s=`<rect x="-200" y="470" width="1100" height="200" fill="#c9cfd4"/><path d="M${cx-60} 470 L${cx} ${cy} L${cx+60} 470" fill="none" stroke="#8a96a6" stroke-width="10" stroke-linejoin="round"/>`;
+  s+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#2c3036" stroke-width="12"/><circle cx="${cx}" cy="${cy}" r="${R-8}" fill="none" stroke="#5d636b" stroke-width="2"/>`;
+  for(let i=0;i<24;i++){const a=i/24*Math.PI*2+th;s+=`<line x1="${cx}" y1="${cy}" x2="${cx+Math.sin(a)*(R-8)}" y2="${cy+Math.cos(a)*(R-8)}" stroke="#9aa3ad" stroke-width="1.2"/>`}
+  s+=`<circle cx="${cx}" cy="${cy}" r="12" fill="#3a3f45"/><circle cx="${cx}" cy="${cy}" r="4" fill="#fff"/><text x="${cx+16}" y="${cy-14}" font-size="13" font-weight="700" fill="#15171a">as</text>`;
+  s+=`<circle cx="${wx}" cy="${wy}" r="20" fill="#4fa7d6" stroke="#1f5f8a" stroke-width="2"/>`;
+  if($("tWZ").checked){s+=`<line x1="${Z.x}" y1="${Z.y}" x2="${Z.x}" y2="470" stroke="#e4002b" stroke-width="2" stroke-dasharray="7 6"/><circle cx="${Z.x}" cy="${Z.y}" r="7" fill="#e4002b" stroke="#fff" stroke-width="2"/><text x="${Z.x+12}" y="${Z.y+5}" font-size="16" font-weight="700" fill="#e4002b">Z</text>`}
+  $("svg").innerHTML=s;
+  const t=((th%(2*Math.PI))+2*Math.PI)%(2*Math.PI),dBottom=Math.min(t,2*Math.PI-t),dTop=Math.abs(t-Math.PI),slow=Math.abs(om)<.01;
+  let st;if(dBottom<.03&&slow)st=`<span class="st good">Stabiel evenwicht: het zwaartepunt ligt onder het ophangpunt</span>`;
+  else if(dTop<.03&&slow)st=`<span class="st bad">Labiel evenwicht: het zwaartepunt ligt boven het ophangpunt</span>`;
+  else st=`<span class="st">Het wiel draait…</span>`;
+  $("read").innerHTML=`<span><small>Zwaartepunt Z</small><span class="mid">${Z.y<cy-2?"boven":Z.y>cy+2?"onder":"naast"} het ophangpunt</span></span>${st}`;
+}
+function loop(){
+  if(mode=="kantel"){const P=kantelParams();if(!fallen&&P.a>P.crit+1e-9)fallen=true;
+    if(fallen&&fall<90){fallV+=.35;fall=reduce?90:Math.min(90,fall+fallV)} // valt op zijn zijkant op de plank
+    drawKantel()}
+  else{om+=-.0025*Math.sin(th);om*=.99;th+=om;if(Math.abs(om)<1e-4&&Math.abs(Math.sin(th))<1e-3)om=0;drawWiel()}
+  requestAnimationFrame(loop)}
+function reset(){fall=0;fallV=0;fallen=false}
+function setMode(m){mode=m;document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode==m));$("pk").hidden=m!="kantel";$("pw").hidden=m!="wiel";
+  $("title").textContent=m=="kantel"?"Omvallen op een helling":"Stabiel en labiel evenwicht";
+  $("sub").textContent=m=="kantel"?"Kantel de plank. Wanneer valt het voorwerp om?":"Zet het gewichtje boven- of onderaan en geef een duwtje."}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.mode)setMode(d.mode);
+  else if(d.o!=null){obj=+d.o;const o=OBJS[obj];$("sb").value=o.b;$("sh").value=o.h;$("sz").value=50;$("sa").value=0;reset();document.querySelectorAll("[data-o]").forEach(x=>x.setAttribute("aria-pressed",x==b))}
+  else if(d.pos){th=d.pos=="top"?Math.PI:0;om=0}});
+$("reset").onclick=()=>{reset();const P=kantelParams();if(P.a>P.crit)$("sa").value=Math.floor(P.crit)};
+$("push").onclick=()=>{om+=(Math.random()<.5?-1:1)*.025};
+["sb","sh","sz"].forEach(id=>$(id).addEventListener("input",reset));
+// plank kantelen door te slepen
+const svg=$("svg");
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+svg.addEventListener("pointerdown",e=>{if(!e.target.closest("[data-end]"))return;drag=true;svg.setPointerCapture(e.pointerId);e.preventDefault()});
+svg.addEventListener("pointermove",e=>{if(!drag)return;const q=pt(e);$("sa").value=Math.max(0,Math.min(60,Math.round(Math.atan2(410-q.y,q.x-80)*180/Math.PI)))});
+["pointerup","pointercancel"].forEach(t=>svg.addEventListener(t,()=>drag=false));
+setMode("kantel");requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
