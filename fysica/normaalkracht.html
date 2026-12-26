@@ -70,12 +70,13 @@ label.tg input{width:22px;height:22px;accent-color:var(--red)}
       <div class="row">
         <button data-mode="vlak" aria-pressed="true">Voorwerp op een vlak</button>
         <button data-mode="touw" aria-pressed="false">Voorwerp aan een touw</button>
+        <button data-mode="touwvlak" aria-pressed="false">Voorwerp aan een touw op een vlak</button>
       </div>
     </div>
     <div class="sl"><label for="sm">Massa m</label><output id="om"></output><input type="range" id="sm" min="1" max="15" step="0.5" value="5"></div>
     <div id="pvlak">
-      <div class="sl"><label for="sa">Hellingshoek α</label><output id="oa"></output><input type="range" id="sa" min="0" max="60" step="1" value="0"></div>
-      <label class="tg"><input type="checkbox" id="tRope"> Er trekt een touw verticaal omhoog aan het blok</label>
+      <div class="sl" id="wrapA"><label for="sa">Hellingshoek α</label><output id="oa"></output><input type="range" id="sa" min="0" max="60" step="1" value="0"></div>
+      <label class="tg" id="lRope"><input type="checkbox" id="tRope"> Er trekt een touw verticaal omhoog aan het blok</label>
       <div class="sl" id="wrapS" hidden><label for="ss">Spankracht in het touw</label><output id="os"></output><input type="range" id="ss" min="0" max="200" step="1" value="20"></div>
     </div>
     <div>
@@ -110,32 +111,39 @@ const dot=(p,c)=>`<circle cx="${p.x}" cy="${p.y}" r="4.5" fill="${c}"/>`;
 function lab(p,c,sym,sub,name,anchor="start"){const w=Math.max(46,name.length*6.6+10),x=anchor=="end"?p.x-w:p.x;
   return `<g transform="translate(${x} ${p.y})"><rect x="-4" y="-30" width="${w+8}" height="50" rx="6" fill="#fff" fill-opacity=".9"/><line x1="1" x2="14" y1="-20" y2="-20" stroke="${c}" stroke-width="1.8"/><path d="M17 -20 l-6 -3.5 v7z" fill="${c}"/>
    <text x="0" y="0" font-size="19" font-weight="700" font-style="italic" fill="${c}">${sym}<tspan font-size="12" dy="4" font-style="normal">${sub}</tspan></text><text x="0" y="15" font-size="11.5" font-weight="700" fill="${c}">${name}</text></g>`}
-function state(){const m=+$("sm").value,a=mode=="vlak"?+$("sa").value:0,Fz=m*G,rope=mode=="touw"||$("tRope").checked;
-  let Fs=mode=="touw"?Fz:(rope?Math.min(+$("ss").value,1e9):0);const lift=mode=="vlak"&&Fs>=Fz;if(mode=="vlak"&&lift)Fs=Fz;
-  const rest=Fz-Fs,ar=a*Math.PI/180;return {m,a,ar,Fz,Fs,rope,lift,FN:mode=="vlak"?rest*Math.cos(ar):0,Fw:mode=="vlak"?rest*Math.sin(ar):0,Gw:mode=="vlak"?rest:Fz}}
+const plane=()=>mode!="touw"; // het voorwerp steunt op een vlak (plank of tafel)
+const sup=()=>mode=="touwvlak"?"tafel":"plank";
+function state(){const m=+$("sm").value,a=mode=="vlak"?+$("sa").value:0,Fz=m*G,rope=mode!="vlak"||$("tRope").checked;
+  let Fs=mode=="touw"?Fz:(rope?Math.min(+$("ss").value,1e9):0);const lift=plane()&&Fs>=Fz;if(lift)Fs=Fz;
+  const rest=Fz-Fs,ar=a*Math.PI/180;return {m,a,ar,Fz,Fs,rope,lift,FN:plane()?rest*Math.cos(ar):0,Fw:plane()?rest*Math.sin(ar):0,Gw:plane()?rest:Fz}}
 function draw(){
   const S=state(),svg=$("svg"),u=U; // vaste krachtschaal: een grotere massa geeft langere pijlen
-  let o=`<rect x="-200" y="${mode=="vlak"?410:500}" width="1100" height="200" fill="#c9cfd4"/>`;
-  if(mode=="vlak"){
+  let o=`<rect x="-200" y="${plane()?410:500}" width="1100" height="200" fill="#c9cfd4"/>`;
+  if(plane()){
     const H=v(90,380),L=440,ud=v(Math.cos(S.ar),-Math.sin(S.ar)),nd=v(-Math.sin(S.ar),-Math.cos(S.ar)),E=add(H,mul(ud,L));
+    if(mode=="touwvlak"){ // tafel met poten en een plafond voor het touw
+      o+=`<rect x="${H.x+30}" y="${H.y+14}" width="16" height="${410-H.y-14}" fill="#8a96a6"/><rect x="${E.x-46}" y="${H.y+14}" width="16" height="${410-H.y-14}" fill="#8a96a6"/>`;
+      o+=`<rect x="${H.x}" y="${H.y}" width="${L}" height="14" rx="3" fill="#c8a06a" stroke="#8a6a3a" stroke-width="2"/><rect x="200" y="28" width="300" height="14" rx="3" fill="#8a96a6"/>`;
+    }else{
     // steun onder de plank
-    o+=`<path d="M${E.x-10} ${E.y+8} L${E.x-10} 410 L${E.x+10} 410 L${E.x+10} ${E.y+8}Z" fill="#8a96a6"/><circle cx="${H.x}" cy="${H.y}" r="8" fill="#5d636b"/>`;
-    o+=`<path d="M${H.x} ${H.y} L${E.x} ${E.y} L${E.x+nd.x*-14} ${E.y-nd.y*14} L${H.x-nd.x*14} ${H.y-nd.y*14}Z" fill="#c8a06a" stroke="#8a6a3a" stroke-width="2"/>`;
-    o+=`<path d="M${H.x} ${H.y} L${H.x+L*.9} ${H.y}" stroke="#5d636b" stroke-width="1" stroke-dasharray="4 4"/>`;
+      o+=`<path d="M${E.x-10} ${E.y+8} L${E.x-10} 410 L${E.x+10} 410 L${E.x+10} ${E.y+8}Z" fill="#8a96a6"/><circle cx="${H.x}" cy="${H.y}" r="8" fill="#5d636b"/>`;
+      o+=`<path d="M${H.x} ${H.y} L${E.x} ${E.y} L${E.x+nd.x*-14} ${E.y-nd.y*14} L${H.x-nd.x*14} ${H.y-nd.y*14}Z" fill="#c8a06a" stroke="#8a6a3a" stroke-width="2"/>`;
+      o+=`<path d="M${H.x} ${H.y} L${H.x+L*.9} ${H.y}" stroke="#5d636b" stroke-width="1" stroke-dasharray="4 4"/>`;
+      }
     if(S.a>0){const r=60;o+=`<path d="M${H.x+r} ${H.y} A${r} ${r} 0 0 0 ${H.x+r*ud.x} ${H.y+r*ud.y}" fill="none" stroke="#15171a" stroke-width="1.5"/><text x="${H.x+r+8}" y="${H.y-6}" font-size="15" font-weight="700" fill="#15171a">α = ${S.a}°</text>`}
     // blok
     const Cc=add(H,mul(ud,220)),bw=120,bh=74,Gp=add(Cc,mul(nd,bh/2)),T=add(Cc,mul(nd,bh)),lifty=S.lift?mul(nd,24):v(0,0);
     const C2=add(Cc,lifty),G2=add(Gp,lifty),T2=add(T,lifty);
     o+=`<g transform="translate(${C2.x} ${C2.y}) rotate(${-S.a})"><rect x="${-bw/2}" y="${-bh}" width="${bw}" height="${bh}" rx="4" fill="#d9b382" stroke="#8a6a3a" stroke-width="2"/><path d="M${-bw/2} ${-bh*.5} H${bw/2}" stroke="#b08a5a" stroke-width="1.5"/><text x="0" y="${-bh/2+22}" text-anchor="middle" font-size="14" font-weight="700" fill="#5a3a12">${fmt(S.m,1)} kg</text></g>`;
-    if(S.rope)o+=`<line x1="${T2.x}" y1="${T2.y}" x2="${T2.x}" y2="40" stroke="#8a5a12" stroke-width="3"/><circle cx="${T2.x}" cy="${T2.y}" r="5" fill="#fff" stroke="#8a5a12" stroke-width="2"/>`;
-    o+=`<circle data-end cx="${E.x}" cy="${E.y}" r="16" fill="#e4002b" fill-opacity=".15" stroke="#e4002b" stroke-width="2" style="cursor:ns-resize"/><text x="${E.x+20}" y="${E.y+5}" font-size="12" fill="#5d636b">sleep ↕</text>`;
+    if(S.rope)o+=`<line x1="${T2.x}" y1="${T2.y}" x2="${T2.x}" y2="${mode=="touwvlak"?42:40}" stroke="#8a5a12" stroke-width="3"/><circle cx="${T2.x}" cy="${T2.y}" r="5" fill="#fff" stroke="#8a5a12" stroke-width="2"/>`;
+    if(mode=="vlak")o+=`<circle data-end cx="${E.x}" cy="${E.y}" r="16" fill="#e4002b" fill-opacity=".15" stroke="#e4002b" stroke-width="2" style="cursor:ns-resize"/><text x="${E.x+20}" y="${E.y+5}" font-size="12" fill="#5d636b">sleep ↕</text>`;
     // krachten
     const down=v(0,1),upv=v(0,-1);
     if($("tZ").checked){o+=arrow(G2,down,S.Fz*u,C.z)+dot(G2,C.z)+lab(add(G2,v(12,S.Fz*u-8)),C.z,"F","z","zwaartekracht")}
     if($("tN").checked&&S.FN>.01){const p=C2;o+=arrow(p,nd,S.FN*u,C.n)+dot(p,C.n)+lab(add(p,add(mul(nd,S.FN*u),v(-14,-4))),C.n,"F","N","normaalkracht","end")}
     if($("tW").checked&&S.Fw>.01){const p=add(C2,mul(nd,-3));o+=arrow(p,ud,S.Fw*u,C.w)+dot(p,C.w)+lab(add(add(p,mul(ud,S.Fw*u)),v(8,30)),C.w,"F","wr","wrijvingskracht")}
     if($("tS").checked&&S.rope&&S.Fs>.01){o+=arrow(T2,upv,S.Fs*u,C.s)+dot(T2,C.s)+lab(add(T2,v(12,-S.Fs*u+30)),C.s,"F","s","spankracht")}
-    if($("tAR").checked&&S.Gw>.01){const p=add(Cc,mul(ud,-16));o+=arrow(p,down,S.Gw*u,C.g,4,"")+dot(p,C.g)+lab(add(p,v(-12,S.Gw*u-6)),C.g,"G","","gewicht (op de plank)","end")}
+    if($("tAR").checked&&S.Gw>.01){const p=add(Cc,mul(ud,-16));o+=arrow(p,down,S.Gw*u,C.g,4,"")+dot(p,C.g)+lab(add(p,v(-12,S.Gw*u-6)),C.g,"G","","gewicht (op de "+sup()+")","end")}
     if($("tC").checked&&S.a>0){const par=mul(ud,-1),perp=mul(nd,-1),Lp=S.Fz*Math.sin(S.ar)*u,Lq=S.Fz*Math.cos(S.ar)*u;
       o+=arrow(G2,par,Lp,C.z,3,"8 5")+arrow(G2,perp,Lq,C.z,3,"8 5");
       o+=`<text x="${G2.x+par.x*Lp-6}" y="${G2.y+par.y*Lp+18}" text-anchor="end" font-size="14" font-weight="700" font-style="italic" fill="${C.z}">F<tspan font-size="10" dy="3" font-style="normal">z∥</tspan></text>`;
@@ -156,28 +164,29 @@ function draw(){
   svg.innerHTML=o;
   // uitlezing
   let h=`<span><small>Zwaartekracht F<sub>z</sub> = m · g</small><span class="mid" style="color:${C.z}">${fmt(S.Fz)} N</span></span>`;
-  if(mode=="vlak"){h+=`<span><small>Normaalkracht F<sub>N</sub></small><span class="mid" style="color:${C.n}">${fmt(S.FN)} N</span></span>`;
+  if(plane()){h+=`<span><small>Normaalkracht F<sub>N</sub></small><span class="mid" style="color:${C.n}">${fmt(S.FN)} N</span></span>`;
     if(S.a>0)h+=`<span><small>F<sub>z</sub> evenwijdig / loodrecht op de helling</small><span class="mid">${fmt(S.Fz*Math.sin(S.ar))} N / ${fmt(S.Fz*Math.cos(S.ar))} N</span></span><span><small>Wrijvingskracht F<sub>wr</sub></small><span class="mid" style="color:${C.w}">${fmt(S.Fw)} N</span></span>`;
     if(S.rope)h+=`<span><small>Spankracht F<sub>s</sub></small><span class="mid" style="color:${C.s}">${fmt(S.Fs)} N</span></span>`;
-    if(S.lift)h+=`<span class="warn">Het blok komt los van de plank: F<sub>N</sub> = 0 N</span>`;}
+    if(S.lift)h+=`<span class="warn">Het blok komt los van de ${sup()}: F<sub>N</sub> = 0 N</span>`;}
   else h+=`<span><small>Spankracht F<sub>s</sub></small><span class="mid" style="color:${C.s}">${fmt(S.Fs)} N</span></span><span><small>Resulterende kracht</small><span class="mid">0 N (evenwicht)</span></span>`;
   $("read").innerHTML=h;
   $("om").textContent=fmt(S.m,1)+" kg";$("oa").textContent=S.a+"°";$("os").textContent=fmt(+$("ss").value,0)+" N";
   $("ss").max=Math.ceil(S.Fz*1.2);
-  $("wrapS").hidden=!$("tRope").checked||mode!="vlak";
-  $("lW").hidden=$("lC").hidden=mode!="vlak";$("lN").hidden=mode!="vlak";$("lS").hidden=mode=="vlak"&&!$("tRope").checked;
+  $("wrapS").hidden=!plane()||(mode=="vlak"&&!$("tRope").checked);$("wrapA").hidden=$("lRope").hidden=mode!="vlak";
+  $("lW").hidden=$("lC").hidden=mode!="vlak";$("lN").hidden=!plane();$("lS").hidden=mode=="vlak"&&!$("tRope").checked;
   // uitleg actie-reactie
-  if(mode=="vlak"){$("arname").innerHTML=`gewicht <span class="c-g"><span class="vec">G</span></span>`;
+  if(plane()){$("arname").innerHTML=`gewicht <span class="c-g"><span class="vec">G</span></span>`;
     $("arnote").innerHTML=`<b class="c-z">F<sub>z</sub></b>${S.a>0||S.rope?", ":" en "}<b class="c-n">F<sub>N</sub></b>${S.a>0?` en <b class="c-w">F<sub>wr</sub></b>`:""}${S.rope?` en <b class="c-s">F<sub>s</sub></b>`:""} werken allemaal op <b>het blok</b>: ze heffen elkaar op, het blok is in <b>evenwicht</b>.<br>
-      Het <b class="c-g">gewicht G</b> = ${fmt(S.Gw)} N werkt op <b>de plank</b>: het blok duwt op zijn ondersteuning. ${S.a==0?`<b class="c-g">G</b> en <b class="c-n">F<sub>N</sub></b> vormen een <b>actie-reactiepaar</b>: ze werken op twee verschillende voorwerpen en heffen elkaar dus niet op.`:`Op een helling is <b class="c-g">G</b> de reactie op <b class="c-n">F<sub>N</sub></b> en <b class="c-w">F<sub>wr</sub></b> samen.`}`}
+      Het <b class="c-g">gewicht G</b> = ${fmt(S.Gw)} N werkt op <b>de ${sup()}</b>: het blok duwt op zijn ondersteuning. ${S.a==0?`<b class="c-g">G</b> en <b class="c-n">F<sub>N</sub></b> vormen een <b>actie-reactiepaar</b>: ze werken op twee verschillende voorwerpen en heffen elkaar dus niet op.`:`Op een helling is <b class="c-g">G</b> de reactie op <b class="c-n">F<sub>N</sub></b> en <b class="c-w">F<sub>wr</sub></b> samen.`}`}
   else{$("arname").innerHTML=`de kracht van de bloempot op het touw`;
     $("arnote").innerHTML=`<b class="c-z">F<sub>z</sub></b> en <b class="c-s">F<sub>s</sub></b> werken allebei op <b>de bloempot</b>: ze zijn even groot en tegengesteld, de bloempot is in <b>evenwicht</b>. Ze vormen <b>geen</b> actie-reactiepaar.<br>
       Het touw trekt aan de bloempot (<b class="c-s">F<sub>s</sub></b>), dus de bloempot trekt even hard aan het touw (<b class="c-g">reactie</b>). Die kracht werkt op <b>het touw</b>.`}
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(!b)return;mode=b.dataset.mode;
   document.querySelectorAll("[data-mode]").forEach(x=>x.setAttribute("aria-pressed",x==b));
-  $("pvlak").hidden=mode!="vlak";$("title").textContent=mode=="vlak"?"Voorwerp op een vlak":"Voorwerp aan een touw";
-  $("sub").textContent=mode=="vlak"?"Sleep het rechteruiteinde van de plank om ze te kantelen.":"Een bloempot hangt stil aan een verticaal touw.";draw()});
+  $("pvlak").hidden=!plane();
+  $("title").textContent={vlak:"Voorwerp op een vlak",touw:"Voorwerp aan een touw",touwvlak:"Voorwerp aan een touw op een vlak"}[mode];
+  $("sub").textContent={vlak:"Sleep het rechteruiteinde van de plank om ze te kantelen.",touw:"Een bloempot hangt stil aan een verticaal touw.",touwvlak:"Een doos staat op de tafel en hangt aan een touw. Trek harder aan het touw met het schuifje."}[mode];draw()});
 document.querySelectorAll(".panel input").forEach(i=>i.addEventListener("input",draw));
 // plank kantelen door te slepen
 const svg=$("svg");
