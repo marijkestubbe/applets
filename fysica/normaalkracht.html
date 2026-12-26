@@ -72,7 +72,7 @@ label.tg input{width:22px;height:22px;accent-color:var(--red)}
         <button data-mode="touw" aria-pressed="false">Voorwerp aan een touw</button>
       </div>
     </div>
-    <div class="sl"><label for="sm">Massa m</label><output id="om"></output><input type="range" id="sm" min="0.5" max="20" step="0.5" value="5"></div>
+    <div class="sl"><label for="sm">Massa m</label><output id="om"></output><input type="range" id="sm" min="1" max="15" step="0.5" value="5"></div>
     <div id="pvlak">
       <div class="sl"><label for="sa">Hellingshoek α</label><output id="oa"></output><input type="range" id="sa" min="0" max="60" step="1" value="0"></div>
       <label class="tg"><input type="checkbox" id="tRope"> Er trekt een touw verticaal omhoog aan het blok</label>
@@ -102,6 +102,7 @@ const G=9.81,$=id=>document.getElementById(id);
 const fmt=(x,n=1)=>x.toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
 const C={z:"#7a3fb0",n:"#1a8a4f",s:"#8a5a12",w:"#c2187a",g:"#d13a1f"};
 let mode="vlak",drag=false;
+const U=1; // pixels per newton: 40 px ≙ 40 N
 const v=(x,y)=>({x,y}),add=(a,b)=>v(a.x+b.x,a.y+b.y),mul=(a,k)=>v(a.x*k,a.y*k);
 function arrow(p,d,len,c,w=4.5,dash=""){if(len<2)return "";const q=add(p,mul(d,len)),h=Math.min(16,len*.45),b=add(q,mul(d,-h));
   return `<line x1="${p.x}" y1="${p.y}" x2="${b.x}" y2="${b.y}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" ${dash?`stroke-dasharray="${dash}"`:""}/><path d="M${q.x} ${q.y} L${b.x-d.y*h*.45} ${b.y+d.x*h*.45} L${b.x+d.y*h*.45} ${b.y-d.x*h*.45}Z" fill="${c}"/>`}
@@ -113,7 +114,8 @@ function state(){const m=+$("sm").value,a=mode=="vlak"?+$("sa").value:0,Fz=m*G,r
   let Fs=mode=="touw"?Fz:(rope?Math.min(+$("ss").value,1e9):0);const lift=mode=="vlak"&&Fs>=Fz;if(mode=="vlak"&&lift)Fs=Fz;
   const rest=Fz-Fs,ar=a*Math.PI/180;return {m,a,ar,Fz,Fs,rope,lift,FN:mode=="vlak"?rest*Math.cos(ar):0,Fw:mode=="vlak"?rest*Math.sin(ar):0,Gw:mode=="vlak"?rest:Fz}}
 function draw(){
-  const S=state(),svg=$("svg"),u=125/Math.max(S.Fz,1);let o=`<rect x="-200" y="${mode=="vlak"?410:500}" width="1100" height="200" fill="#c9cfd4"/>`;
+  const S=state(),svg=$("svg"),u=U; // vaste krachtschaal: een grotere massa geeft langere pijlen
+  let o=`<rect x="-200" y="${mode=="vlak"?410:500}" width="1100" height="200" fill="#c9cfd4"/>`;
   if(mode=="vlak"){
     const H=v(90,380),L=440,ud=v(Math.cos(S.ar),-Math.sin(S.ar)),nd=v(-Math.sin(S.ar),-Math.cos(S.ar)),E=add(H,mul(ud,L));
     // steun onder de plank
@@ -130,10 +132,10 @@ function draw(){
     // krachten
     const down=v(0,1),upv=v(0,-1);
     if($("tZ").checked){o+=arrow(G2,down,S.Fz*u,C.z)+dot(G2,C.z)+lab(add(G2,v(12,S.Fz*u-8)),C.z,"F","z","zwaartekracht")}
-    if($("tN").checked&&S.FN>.01){const p=add(C2,mul(ud,-22));o+=arrow(p,nd,S.FN*u,C.n)+dot(p,C.n)+lab(add(p,add(mul(nd,S.FN*u),v(-60,-6))),C.n,"F","N","normaalkracht","end")}
-    if($("tW").checked&&S.Fw>.01){const p=add(C2,mul(ud,30));o+=arrow(p,ud,S.Fw*u,C.w)+dot(p,C.w)+lab(add(add(p,mul(ud,S.Fw*u)),v(8,30)),C.w,"F","wr","wrijvingskracht")}
+    if($("tN").checked&&S.FN>.01){const p=C2;o+=arrow(p,nd,S.FN*u,C.n)+dot(p,C.n)+lab(add(p,add(mul(nd,S.FN*u),v(-14,-4))),C.n,"F","N","normaalkracht","end")}
+    if($("tW").checked&&S.Fw>.01){const p=add(C2,mul(nd,-3));o+=arrow(p,ud,S.Fw*u,C.w)+dot(p,C.w)+lab(add(add(p,mul(ud,S.Fw*u)),v(8,30)),C.w,"F","wr","wrijvingskracht")}
     if($("tS").checked&&S.rope&&S.Fs>.01){o+=arrow(T2,upv,S.Fs*u,C.s)+dot(T2,C.s)+lab(add(T2,v(12,-S.Fs*u+30)),C.s,"F","s","spankracht")}
-    if($("tAR").checked&&S.Gw>.01){const p=add(Cc,mul(ud,-60));o+=arrow(p,down,S.Gw*u,C.g,4,"")+dot(p,C.g)+lab(add(p,v(-14,S.Gw*u+30)),C.g,"G","","gewicht (op de plank)","end")}
+    if($("tAR").checked&&S.Gw>.01){const p=add(Cc,mul(ud,-16));o+=arrow(p,down,S.Gw*u,C.g,4,"")+dot(p,C.g)+lab(add(p,v(-12,S.Gw*u-6)),C.g,"G","","gewicht (op de plank)","end")}
     if($("tC").checked&&S.a>0){const par=mul(ud,-1),perp=mul(nd,-1),Lp=S.Fz*Math.sin(S.ar)*u,Lq=S.Fz*Math.cos(S.ar)*u;
       o+=arrow(G2,par,Lp,C.z,3,"8 5")+arrow(G2,perp,Lq,C.z,3,"8 5");
       o+=`<text x="${G2.x+par.x*Lp-6}" y="${G2.y+par.y*Lp+18}" text-anchor="end" font-size="14" font-weight="700" font-style="italic" fill="${C.z}">F<tspan font-size="10" dy="3" font-style="normal">z∥</tspan></text>`;
@@ -148,8 +150,9 @@ function draw(){
     const At=v(350,232);
     if($("tZ").checked)o+=arrow(Gp,v(0,1),S.Fz*u,C.z)+dot(Gp,C.z)+lab(v(364,320+S.Fz*u-8),C.z,"F","z","zwaartekracht");
     if($("tS").checked)o+=arrow(At,v(0,-1),S.Fs*u,C.s)+dot(At,C.s)+lab(v(364,232-S.Fs*u+30),C.s,"F","s","spankracht");
-    if($("tAR").checked){const p=v(330,226);o+=arrow(p,v(0,1),S.Fs*u,C.g,4)+lab(v(316,226+S.Fs*u-4),C.g,"F","","kracht op het touw","end")}
+    if($("tAR").checked){const p=v(334,232);o+=arrow(p,v(0,1),S.Fs*u,C.g,4)+lab(v(318,232+S.Fs*u-4),C.g,"F","","kracht op het touw","end")}
   }
+  o+=`<g transform="translate(24 110)"><rect x="-6" y="-16" width="150" height="30" rx="6" fill="#fff" fill-opacity=".9"/><line x1="0" x2="${40*U}" y1="0" y2="0" stroke="#15171a" stroke-width="3"/><line x1="0" x2="0" y1="-6" y2="6" stroke="#15171a" stroke-width="2"/><line x1="${40*U}" x2="${40*U}" y1="-6" y2="6" stroke="#15171a" stroke-width="2"/><text x="${40*U+8}" y="5" font-size="13" font-weight="700" fill="#15171a">≙ 40 N</text></g>`;
   svg.innerHTML=o;
   // uitlezing
   let h=`<span><small>Zwaartekracht F<sub>z</sub> = m · g</small><span class="mid" style="color:${C.z}">${fmt(S.Fz)} N</span></span>`;
