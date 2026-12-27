@@ -40,6 +40,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
 .pedals{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pedals button{min-height:70px;font-size:18px;font-weight:700}
+#choice button{min-height:56px;font-size:17px}#choice button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .pedals .gas{background:#1a8a4f;border-color:#1a8a4f;color:#fff}.pedals .rem{background:#c2187a;border-color:#c2187a;color:#fff}
 .pedals button.on{filter:brightness(1.25);box-shadow:inset 0 3px 8px rgba(0,0,0,.35)}
 .sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
@@ -63,7 +64,7 @@ th{font-size:14px;color:var(--mut);font-weight:700;position:sticky;top:0;backgro
 <div class="app">
   <section class="scene" aria-label="Karretje op een rail met grafieken">
     <div class="hud">
-      <div class="box place"><h1>Bewegingsmeter</h1><p id="sub">Geef gas of rem, of kies een beweging.</p></div>
+      <div class="box place"><h1>Bewegingsmeter</h1><p id="sub">Kies: zelf rijden of een beweging kiezen.</p></div>
       <div class="box read" id="read" aria-live="polite"></div>
     </div>
     <div class="stage"><svg id="svg" viewBox="0 0 720 620" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Rail en grafieken"></svg></div>
@@ -72,17 +73,22 @@ th{font-size:14px;color:var(--mut);font-weight:700;position:sticky;top:0;backgro
   <section class="panel">
     <a class="back" href="../index.html">← Alle applets</a>
     <div>
+      <h2>Wat wil je doen?</h2>
+      <div class="pedals" id="choice"><button data-k="zelf" aria-pressed="false">🚗 Zelf rijden</button><button data-k="kies" aria-pressed="false">📋 Kies een beweging</button></div>
+    </div>
+    <div id="pz" hidden>
       <h2>Zelf rijden</h2>
       <div class="pedals"><button class="rem" id="brake">◀ Remmen</button><button class="gas" id="gas">Gas geven ▶</button></div>
       <p class="hint">Houd een knop ingedrukt (of de pijltjestoetsen ← en →). Laat je los, dan rijdt het karretje met een constante snelheid verder.</p>
       <div class="sl"><label for="sa">Versnelling bij gas geven en remmen</label><output id="oa"></output><input type="range" id="sa" min="0.5" max="3" step="0.5" value="1.5"></div>
       <label class="tg"><input type="checkbox" id="tRev"> Remmen mag doorgaan tot achteruit rijden</label>
     </div>
-    <div>
-      <h2>Of kies een beweging</h2>
+    <div id="pk" hidden>
+      <h2>Kies een beweging</h2>
       <div class="chips" id="presets"></div>
+      <div class="row" style="margin-top:10px"><button class="primary" id="go" disabled>▶ Start</button></div>
     </div>
-    <div class="row"><button class="primary" id="go">▶ Start</button><button id="reset">Opnieuw</button></div>
+    <div class="row" id="prs" hidden><button id="reset">Opnieuw</button></div>
     <div class="row">
       <label class="tg"><input type="checkbox" id="tTik" checked> Tikkerstrook (een stip per 0,5 s)</label>
       <label class="tg"><input type="checkbox" id="tA" checked> a(t)-grafiek tonen</label>
@@ -178,16 +184,20 @@ function step(now){
 function addRow(auto){const r=[Math.round(t*100)/100,x,v,a];if(auto&&rows.length&&rows[rows.length-1][0]===r[0])return;rows.push(r);renderTable()}
 function renderTable(){$("tb").innerHTML=rows.length?rows.map(r=>`<tr><td>${fmt(r[0],1)}</td><td>${fmt(r[1],2)}</td><td>${fmt(r[2],2)}</td><td>${fmt(r[3],2)}</td></tr>`).join(""):`<tr class="empty"><td colspan="4">Nog geen metingen.</td></tr>`}
 // ---------- bediening ----------
+let kind0=null;
+function choose(k){kind0=k;document.querySelectorAll("[data-k]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k==k));$("pz").hidden=k!="zelf";$("pk").hidden=k!="kies";$("prs").hidden=false;
+  pre=-1;document.querySelectorAll("[data-p]").forEach(x=>x.setAttribute("aria-pressed","false"));$("go").disabled=k=="kies";
+  $("sub").textContent=k=="zelf"?"Houd Gas geven of Remmen ingedrukt.":"Kies een beweging en klik op Start.";reset()}
 $("go").onclick=()=>{if(pre>=0&&presetA(t)==null)reset();run=!run;$("go").textContent=run?"❚❚ Pauze":"▶ Start"};
 $("reset").onclick=reset;
 $("note").onclick=()=>addRow(false);$("clear").onclick=()=>{rows=[];renderTable()};
 $("tF").onchange=()=>$("formula").hidden=!$("tF").checked;
-document.addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(!b)return;pre=+b.dataset.p;document.querySelectorAll("[data-p]").forEach(x=>x.setAttribute("aria-pressed",x==b));$("sub").textContent=PRESETS[pre].n+": klik op Start.";reset()});
-function freeMode(){if(pre>=0){pre=-1;document.querySelectorAll("[data-p]").forEach(x=>x.setAttribute("aria-pressed","false"));$("sub").textContent="Geef gas of rem, of kies een beweging.";reset()}if(!run){run=true;$("go").textContent="❚❚ Pauze"}}
+document.addEventListener("click",e=>{const c=e.target.closest("[data-k]");if(c){choose(c.dataset.k);return}const b=e.target.closest("[data-p]");if(!b)return;pre=+b.dataset.p;$("go").disabled=false;document.querySelectorAll("[data-p]").forEach(x=>x.setAttribute("aria-pressed",x==b));$("sub").textContent=PRESETS[pre].n+": klik op Start.";reset()});
+function freeMode(){if(!run){run=true;$("go").textContent="❚❚ Pauze"}}
 for(const [id,set] of [["gas",s=>gas=s],["brake",s=>brk=s]]){const b=$(id);
   b.addEventListener("pointerdown",e=>{e.preventDefault();freeMode();set(true);b.classList.add("on");b.setPointerCapture(e.pointerId)});
   ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>b.addEventListener(ev,()=>{set(false);b.classList.remove("on")}))}
-addEventListener("keydown",e=>{if(e.target.closest("input"))return;if(e.key=="ArrowRight"){freeMode();gas=true;$("gas").classList.add("on");e.preventDefault()}if(e.key=="ArrowLeft"){freeMode();brk=true;$("brake").classList.add("on");e.preventDefault()}});
+addEventListener("keydown",e=>{if(e.target.closest("input")||kind0!="zelf")return;if(e.key=="ArrowRight"){freeMode();gas=true;$("gas").classList.add("on");e.preventDefault()}if(e.key=="ArrowLeft"){freeMode();brk=true;$("brake").classList.add("on");e.preventDefault()}});
 addEventListener("keyup",e=>{if(e.key=="ArrowRight"){gas=false;$("gas").classList.remove("on")}if(e.key=="ArrowLeft"){brk=false;$("brake").classList.remove("on")}});
 reset();requestAnimationFrame(step);
 }
