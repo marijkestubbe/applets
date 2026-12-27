@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vrije val en verticale worp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: helder klaslabo, groot leesbaar op een beamer
+IDEA: hamer en veer tegelijk laten vallen (Aarde/Maan, met of zonder lucht) met stroboscoopbeelden naast een meetlat; een bal verticaal omhoog gooien met v- en a-vector
+LAYOUT: scène links (valhoogte + grafieken), bediening rechts; onder 760px gestapeld
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eef0f2);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dde1e6,#2d3238);--card:light-dark(#f4f6f8,#1b1e22);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);min-height:100vh}
+.scene{display:flex;flex-direction:column;background:linear-gradient(#e8f1f8,#dfe8ef);min-height:640px}
+.scene.maan{background:linear-gradient(#101522,#1c2233)}
+.hud{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 0}
+.box{background:rgba(255,255,255,.96);color:#15171a;border-radius:12px;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.place h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1}
+.place p{margin:4px 0 0;font-size:15px;max-width:30ch}
+.read{display:grid;grid-template-columns:auto auto;gap:0 14px;font-variant-numeric:tabular-nums;align-items:baseline}
+.read small{font-size:13px;color:#5d636b;text-align:right}
+.read b{font-size:clamp(15px,1.9vw,20px);white-space:nowrap}
+.read .kind{grid-column:1/-1;text-align:right;font-weight:700;font-size:15px;margin-top:2px;max-width:34ch;justify-self:end}
+.stage{position:relative;flex:1;min-height:480px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.panel{padding:20px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;gap:18px}
+.back{color:var(--mut);font-size:14px;text-decoration:none}.back:hover{color:var(--ink);text-decoration:underline}
+h2{font-size:17px;margin:0 0 8px}
+.row,.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.sl label{font-weight:700}
+.sl output{font-variant-numeric:tabular-nums;color:var(--mut)}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--red);height:32px}
+.hint{color:var(--mut);font-size:14px;margin:6px 0 0}
+label.tg{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+label.tg input{width:22px;height:22px;accent-color:var(--red)}
+.tblwrap{overflow-x:auto;max-height:330px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:14px;color:var(--mut);font-weight:700;position:sticky;top:0;background:var(--bg)}
+.empty td{text-align:left;color:var(--mut);white-space:normal}
+.formula{font-size:17px;font-weight:700;background:var(--card);border-radius:10px;padding:10px 14px;display:flex;flex-direction:column;gap:4px}
+.formula small{font-weight:400;font-size:14px;color:var(--mut)}
+@media(min-width:761px){.scene{position:sticky;top:0;height:100vh}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.hud{flex-wrap:wrap}.read b{white-space:normal}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="scene" id="scene" aria-label="Valproef">
+    <div class="hud">
+      <div class="box place"><h1 id="title"></h1><p id="sub"></p></div>
+      <div class="box read" id="read" aria-live="polite"></div>
+    </div>
+    <div class="stage"><svg id="svg" viewBox="0 0 720 620" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Valhoogte met meetlat en grafieken"></svg></div>
+  </section>
+
+  <section class="panel">
+    <a class="back" href="../index.html">← Alle applets</a>
+    <div>
+      <h2>Welke proef?</h2>
+      <div class="row"><button data-mode="val" aria-pressed="true">Vrije val</button><button data-mode="worp" aria-pressed="false">Verticale worp</button></div>
+    </div>
+    <div id="pval">
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div><h2>Waar doe je de proef?</h2><div class="chips"><button data-pl="aarde" aria-pressed="true">Aarde</button><button data-pl="maan" aria-pressed="false">Maan</button></div></div>
+        <label class="tg" id="lAir"><input type="checkbox" id="tAir" checked> Met luchtweerstand</label>
+        <div class="sl"><label for="sh">Valhoogte</label><output id="oh"></output><input type="range" id="sh" min="1" max="10" step="0.1" value="1.6"></div>
+      </div>
+    </div>
+    <div id="pworp" hidden>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="sl"><label for="sv">Beginsnelheid v₀ (omhoog)</label><output id="ov"></output><input type="range" id="sv" min="2" max="14" step="0.5" value="8"></div>
+        <label class="tg"><input type="checkbox" id="tVec" checked> Snelheidsvector en versnellingsvector tonen</label>
+      </div>
+    </div>
+    <div>
+      <h2>Afspelen</h2>
+      <div class="row"><button class="primary" id="go">▶ Loslaten</button><button id="reset">Opnieuw</button></div>
+      <div class="chips" style="margin-top:8px" id="speed"><span style="color:var(--mut);font-size:14px">Snelheid:</span><button data-sp="1" aria-pressed="false">normaal</button><button data-sp="0.25" aria-pressed="true">4× vertraagd</button><button data-sp="0.1" aria-pressed="false">10× vertraagd</button></div>
+    </div>
+    <div class="row">
+      <label class="tg"><input type="checkbox" id="tStr" checked> Stroboscoop: een beeld per 0,1 s</label>
+      <label class="tg"><input type="checkbox" id="tF"> Formules tonen</label>
+    </div>
+    <div class="formula" id="formula" hidden></div>
+    <div>
+      <h2 id="thead">Metingen (stroboscoop)</h2>
+      <div class="tblwrap"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+      <p class="hint" id="tnote"></p>
+    </div>
+  </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=(x,n=2)=>(Math.abs(x)<5e-10?0:x).toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
+const GPL={aarde:9.81,maan:1.62},DT=.001,STROBE=.1;
+let mode="val",pl="aarde",speed=.25,run=false,t=0,objs=[],hist=[],strobe=[],done=false,nStep=0;
+// voorwerpen voor de vrije val: eindsnelheid in lucht (m/s)
+const DEFS=[{n:"hamer",vt:40,col:"#2c3036"},{n:"veer",vt:.9,col:"#c2187a"}];
+const g=()=>mode=="worp"?9.81:GPL[pl];
+const air=()=>mode=="val"&&pl=="aarde"&&$("tAir").checked;
+const H=()=>+$("sh").value,V0=()=>+$("sv").value;
+function reset(){run=false;t=0;nStep=0;done=false;hist=[];strobe=[];
+  objs=mode=="val"?DEFS.map(d=>({...d,y:0,v:0,land:null})):[{n:"bal",y:0,v:V0(),col:"#e4002b",land:null,top:null}];
+  hist.push([0,...objs.map(o=>[o.y,o.v])]);strobe.push([0,objs.map(o=>[o.y,o.v])]);
+  $("go").textContent=mode=="val"?"▶ Loslaten":"▶ Gooien";$("go").disabled=false;render()}
+function step(){const gg=g();
+  for(const o of objs){if(o.land!=null)continue;
+    if(mode=="val"){ // positieve zin naar beneden, oorsprong bij het loslaten
+      const a=air()?gg*(1-(o.v/o.vt)**2):gg,pv=o.v;o.v+=a*DT;o.y+=(pv+o.v)/2*DT;
+      if(o.y>=H()){o.y=H();o.land=t+DT}}
+    else{ // positieve zin naar boven, oorsprong bij de hand
+      const pv=o.v;o.v-=gg*DT;o.y+=(pv+o.v)/2*DT;if(pv>0&&o.v<=0)o.top=[t+DT,o.y];
+      if(o.y<=0&&o.v<0){o.y=0;o.land=t+DT}}}
+  nStep++;t=nStep*DT;
+  if(nStep%20==0)hist.push([t,...objs.map(o=>[o.y,o.v])]);
+  if(nStep%Math.round(STROBE/DT)==0)strobe.push([t,objs.map(o=>[o.y,o.v,o.land!=null])]);
+  if(objs.every(o=>o.land!=null)){done=true;run=false;hist.push([t,...objs.map(o=>[o.y,o.v])]);$("go").textContent=mode=="val"?"▶ Loslaten":"▶ Gooien";$("go").disabled=true}}
+let last=0;
+function loop(now){const real=Math.min(.05,(now-last)/1000||0);last=now;
+  if(run){let n=Math.round(real*speed/DT);while(n-->0&&run)step()}
+  render();requestAnimationFrame(loop)}
+// ---------- tekenen ----------
+function arrowV(x,y1,y2,c,w=4){const L=y2-y1;if(Math.abs(L)<3)return "";const d=Math.sign(L),h=Math.min(12,Math.abs(L)*.5);return `<line x1="${x}" x2="${x}" y1="${y1}" y2="${y2-d*h}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/><path d="M${x} ${y2} l-7 ${-d*h} h14z" fill="${c}"/>`}
+const vlab=(x,y,c,sym)=>`<g transform="translate(${x} ${y})"><line x1="0" x2="10" y1="-16" y2="-16" stroke="${c}" stroke-width="1.6"/><path d="M13 -16 l-6 -3.5 v7z" fill="${c}"/><text font-size="17" font-weight="700" font-style="italic" fill="${c}">${sym}</text></g>`;
+function graph(y0,h,label,unit,idx,lo,hi,tmax){
+  const X0=500,X1=705,X=tt=>X0+tt/tmax*(X1-X0),Y=v=>y0+h-(v-lo)/(hi-lo)*h;
+  let o=`<rect x="438" y="${y0-26}" width="276" height="${h+58}" rx="8" fill="#fff" stroke="#dde1e6"/>`;
+  const span=hi-lo,st=span>30?10:span>12?5:span>5?2:span>2?1:.5;
+  for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st)o+=`<line x1="${X0}" x2="${X1}" y1="${Y(v)}" y2="${Y(v)}" stroke="${Math.abs(v)<1e-9?"#15171a":"#eef1f4"}"/><text x="${X0-5}" y="${Y(v)+4}" text-anchor="end" font-size="10" fill="#5d636b">${fmt(v,st<1?1:0)}</text>`;
+  const ts=tmax>6?1:tmax>2.5?.5:.2;for(let tt=0;tt<=tmax+1e-9;tt+=ts)o+=`<text x="${X(tt)}" y="${y0+h+13}" text-anchor="middle" font-size="10" fill="#5d636b">${fmt(tt,ts<1?1:0)}</text>`;
+  o+=`<line x1="${X0}" x2="${X0}" y1="${y0}" y2="${y0+h}" stroke="#15171a"/><text x="446" y="${y0-8}" font-size="13" font-weight="700" fill="#15171a">${label} <tspan font-weight="400" fill="#5d636b">(${unit})</tspan></text><text x="${X1}" y="${y0+h+26}" text-anchor="end" font-size="10" fill="#5d636b">t (s)</text>`;
+  objs.forEach((ob,k)=>{const pts=hist.map(p=>`${X(p[0])},${Y(p[k+1][idx])}`).join(" ");o+=`<polyline points="${pts}" fill="none" stroke="${ob.col}" stroke-width="2.4"/>`});
+  return o}
+function render(){
+  $("scene").classList.toggle("maan",mode=="val"&&pl=="maan");
+  let o="";const gg=g();
+  if(mode=="val"){
+    const h=H(),top=40,bot=560,PX=(bot-top)/h,Y=y=>top+y*PX,xs=[200,310];
+    o+=`<rect x="0" y="${bot}" width="440" height="80" fill="${pl=="maan"?"#8d8f96":"#9fb08a"}"/>`;
+    // meetlat
+    const st=h>5?1:h>2.5?.5:.1;o+=`<rect x="70" y="${top}" width="34" height="${bot-top}" fill="#fff6d6" stroke="#b89a3a"/>`;
+    for(let y=0;y<=h+1e-9;y+=st){const maj=Math.abs(y/(st*5)-Math.round(y/(st*5)))<1e-6||st>=.5;o+=`<line x1="104" x2="${maj?84:94}" y1="${Y(y)}" y2="${Y(y)}" stroke="#15171a" stroke-width="${maj?1.3:.7}"/>${maj?`<text x="64" y="${Y(y)+4}" text-anchor="end" font-size="11" fill="${pl=="maan"?"#eee":"#15171a"}">${fmt(y,st<.5?1:st<1?1:0)}</text>`:""}`}
+    o+=`<text x="64" y="${top-14}" text-anchor="end" font-size="12" font-weight="700" fill="${pl=="maan"?"#eee":"#15171a"}">y (m)</text><text x="87" y="${bot+20}" text-anchor="middle" font-size="11" fill="${pl=="maan"?"#eee":"#15171a"}">↓ positieve zin</text>`;
+    o+=`<line x1="150" x2="370" y1="${top-8}" y2="${top-8}" stroke="#8a96a6" stroke-width="5"/>`;
+    // stroboscoopbeelden
+    if($("tStr").checked)for(const s of strobe)objs.forEach((ob,k)=>{const yy=Y(s[1][k][0]);o+=`<circle cx="${xs[k]}" cy="${yy}" r="5" fill="none" stroke="${ob.col}" stroke-width="1.6" opacity=".7"/><line x1="${xs[k]-30}" x2="${xs[k]-16}" y1="${yy}" y2="${yy}" stroke="${ob.col}" stroke-width="1" opacity=".5"/>`});
+    objs.forEach((ob,k)=>{const x=xs[k],y=Y(ob.y);
+      if(ob.n=="hamer")o+=`<g transform="translate(${x} ${y})"><rect x="-4" y="-34" width="8" height="34" rx="2" fill="#a0703c"/><rect x="-16" y="-8" width="32" height="14" rx="3" fill="#2c3036"/></g>`;
+      else o+=`<g transform="translate(${x} ${y})"><path d="M0 2 C 12 -10, 14 -30, 4 -44 C -8 -30, -10 -10, 0 2Z" fill="#f3c6de" stroke="#c2187a" stroke-width="1.6"/><line x1="0" x2="3" y1="4" y2="-42" stroke="#c2187a" stroke-width="1.3"/></g>`;
+      o+=`<text x="${x}" y="${bot+22}" text-anchor="middle" font-size="13" font-weight="700" fill="${pl=="maan"?"#eee":ob.col}">${ob.n}</text>`});
+    const tmax=Math.max(1,Math.sqrt(2*h/gg)*(air()?2.2:1.15)),vmax=Math.max(1,Math.sqrt(2*gg*h)*1.1);
+    o+=graph(70,180,"y","m",0,0,h,Math.max(tmax,t));o+=graph(350,180,"v","m/s",1,0,vmax,Math.max(tmax,t));
+  }else{
+    const v0=V0(),hm=v0*v0/(2*gg),top=50,bot=540,PX=(bot-top)/Math.max(hm*1.15,1),Y=y=>bot-y*PX,x=250;
+    o+=`<rect x="0" y="${bot+30}" width="440" height="60" fill="#9fb08a"/>`;
+    const st=hm>8?2:hm>3?1:.5;o+=`<rect x="70" y="${Y(hm*1.15)}" width="34" height="${bot-Y(hm*1.15)}" fill="#fff6d6" stroke="#b89a3a"/>`;
+    for(let y=0;y<=hm*1.15+1e-9;y+=st/2){const maj=Math.abs(y/st-Math.round(y/st))<1e-6;o+=`<line x1="104" x2="${maj?84:94}" y1="${Y(y)}" y2="${Y(y)}" stroke="#15171a" stroke-width="${maj?1.3:.7}"/>${maj?`<text x="64" y="${Y(y)+4}" text-anchor="end" font-size="11">${fmt(y,st<1?1:0)}</text>`:""}`}
+    o+=`<text x="64" y="${Y(hm*1.15)-12}" text-anchor="end" font-size="12" font-weight="700">y (m)</text><text x="87" y="${bot+22}" text-anchor="middle" font-size="11">↑ positieve zin</text>`;
+    o+=`<line x1="120" x2="420" y1="${Y(hm)}" y2="${Y(hm)}" stroke="#1a8a4f" stroke-dasharray="6 5"/><text x="430" y="${Y(hm)-6}" text-anchor="end" font-size="13" font-weight="700" fill="#1a8a4f">y<tspan font-size="10" dy="3">max</tspan><tspan dy="-3"> = ${fmt(hm,2)} m</tspan></text>`;
+    // hand
+    o+=`<path d="M${x-26} ${bot+14} q26 16 52 0 v14 h-52z" fill="#f0c9a0" stroke="#b8855a" stroke-width="1.5"/>`;
+    if($("tStr").checked)for(const s of strobe){const yy=Y(s[1][0][0]),up=s[1][0][1]>=0;o+=`<circle cx="${up?x-22:x+22}" cy="${yy-11}" r="10" fill="none" stroke="#e4002b" stroke-width="1.5" opacity=".6"/>`}
+    const b=objs[0],by=Y(b.y)-11;o+=`<circle cx="${x}" cy="${by}" r="11" fill="#e4002b" stroke="#8a0019" stroke-width="2"/>`;
+    if($("tVec").checked){const vs=22,as=6;o+=arrowV(x+30,by,by-b.v*vs,"#1a8a4f")+(Math.abs(b.v)>.15?vlab(x+40,by-b.v*vs/2+6,"#1a8a4f","v"):"");
+      o+=arrowV(x-30,by,by+gg*as,"#1f6fd1")+vlab(x-60,by+gg*as/2+8,"#1f6fd1","a")}
+    const tf=2*v0/gg;o+=graph(70,180,"y","m",0,0,Math.ceil(hm*1.1),Math.max(tf,t));o+=graph(350,180,"v","m/s",1,-Math.ceil(v0),Math.ceil(v0),Math.max(tf,t));
+  }
+  $("svg").innerHTML=o;
+  // uitlezing
+  let r=`<small>tijd</small><b>t = ${fmt(t,2)} s</b>`;
+  if(mode=="val"){objs.forEach(ob=>r+=`<small>${ob.n}</small><b style="color:${ob.col}">y = ${fmt(ob.y,2)} m · v = ${fmt(ob.v,2)} m/s</b>`);
+    let k;if(done){const [a,b]=objs;k=Math.abs(a.land-b.land)<.005?"Beide voorwerpen komen tegelijk op de grond: ze vallen met dezelfde versnelling g":`De hamer valt in ${fmt(a.land,2)} s, de veer in ${fmt(b.land,2)} s: de lucht remt de veer af`}
+    else k=air()?"Met lucht: de luchtweerstand remt de veer sterk af":"Zonder lucht werkt enkel de zwaartekracht: a = g = "+fmt(gg,2)+" m/s²";r+=`<span class="kind">${k}</span>`}
+  else{const b=objs[0];r+=`<small>hoogte</small><b>y = ${fmt(b.y,2)} m</b><small>snelheid</small><b style="color:#1a8a4f">v = ${fmt(b.v,2)} m/s</b><small>versnelling</small><b style="color:#1f6fd1">a = −${fmt(gg,2)} m/s²</b>`;
+    const k=t==0?"De bal ligt in de hand":b.land!=null?`Terug in de hand na ${fmt(b.land,2)} s, met v = ${fmt(b.v,2)} m/s`:Math.abs(b.v)<.08?"Hoogste punt: v = 0 m/s, maar a blijft −9,81 m/s²":b.v>0?"Omhoog: v en a zijn tegengesteld, de bal vertraagt":"Omlaag: v en a hebben dezelfde zin, de bal versnelt";r+=`<span class="kind">${k}</span>`}
+  $("read").innerHTML=r;
+  $("oh").textContent=fmt(H(),1)+" m";$("ov").textContent=fmt(V0(),1)+" m/s";
+}
+// ---------- tabel ----------
+let tblKey="";
+function table(){const key=mode+strobe.length+done;if(key==tblKey)return;tblKey=key;
+  if(mode=="val"){$("th").innerHTML=`<tr><th>t (s)</th><th>y hamer (m)</th><th>v hamer (m/s)</th><th>g = 2y / t² (m/s²)</th><th>y veer (m)</th></tr>`;
+    const rows=strobe.slice(1).filter(s=>!s[1][0][2]);
+    $("tb").innerHTML=rows.length?rows.map(s=>`<tr><td>${fmt(s[0],1)}</td><td>${fmt(s[1][0][0],3)}</td><td>${fmt(s[1][0][1],2)}</td><td>${fmt(2*s[1][0][0]/s[0]**2,2)}</td><td>${fmt(s[1][1][0],3)}</td></tr>`).join(""):`<tr class="empty"><td colspan="5">Laat de voorwerpen los om te meten.</td></tr>`;
+    $("tnote").textContent="De hamer valt vanuit rust (v₀ = 0), dus y = ½ · g · t², of g = 2y / t².";}
+  else{$("th").innerHTML=`<tr><th>t (s)</th><th>y (m)</th><th>v (m/s)</th><th>a (m/s²)</th></tr>`;
+    const rows=strobe.slice(1);
+    $("tb").innerHTML=rows.length?rows.map(s=>`<tr><td>${fmt(s[0],1)}</td><td>${fmt(s[1][0][0],2)}</td><td>${fmt(s[1][0][1],2)}</td><td>−9,81</td></tr>`).join(""):`<tr class="empty"><td colspan="4">Gooi de bal om te meten.</td></tr>`;
+    $("tnote").textContent="Positieve zin naar boven, oorsprong bij de hand. De snelheid neemt elke 0,1 s af met 0,98 m/s.";}}
+function formula(){$("formula").innerHTML=mode=="val"?`<span>y = ½ · g · t²</span><span>v = g · t</span><small>Vrije val vanuit rust, positieve zin naar beneden. Aarde: g = 9,81 m/s², Maan: g = 1,62 m/s².</small>`:`<span>y = v₀ · t − ½ · g · t²</span><span>v = v₀ − g · t</span><small>In het hoogste punt is v = 0: t = v₀ / g en y<sub>max</sub> = v₀² / (2g).</small>`}
+setInterval(table,120);
+// ---------- bediening ----------
+function setMode(m){mode=m;document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode==m));$("pval").hidden=m!="val";$("pworp").hidden=m!="worp";
+  $("title").textContent=m=="val"?"Vrije val":"Verticale worp";$("sub").textContent=m=="val"?"Laat een hamer en een veer tegelijk vallen.":"Gooi een bal recht omhoog en vang hem terug.";
+  $("thead").textContent="Metingen (stroboscoop, elke 0,1 s)";formula();tblKey="";reset()}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.mode)setMode(d.mode);
+  else if(d.pl){pl=d.pl;document.querySelectorAll("[data-pl]").forEach(x=>x.setAttribute("aria-pressed",x==b));$("lAir").hidden=pl=="maan";reset()}
+  else if(d.sp){speed=+d.sp;document.querySelectorAll("[data-sp]").forEach(x=>x.setAttribute("aria-pressed",x==b))}});
+$("go").onclick=()=>{if(done)reset();run=!run;$("go").textContent=run?"❚❚ Pauze":(mode=="val"?"▶ Verder":"▶ Verder")};
+$("reset").onclick=reset;
+["sh","sv"].forEach(id=>$(id).addEventListener("input",reset));$("tAir").addEventListener("change",reset);
+$("tF").onchange=()=>$("formula").hidden=!$("tF").checked;
+setMode("val");requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kracht en bewegingstoestand</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: helder klaslabo, groot leesbaar op een beamer
+IDEA: een puck op een ijsbaan (bovenaanzicht) die je met een krachtpijl trekt; en de hellingen van Galilei (zijaanzicht)
+LAYOUT: scène links, bediening rechts; onder 760px gestapeld
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eef0f2);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dde1e6,#2d3238);--card:light-dark(#f4f6f8,#1b1e22);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:100vh}
+.scene{display:flex;flex-direction:column;background:linear-gradient(#eef3f6,#dde6ec);min-height:600px}
+.hud{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 0}
+.box{background:rgba(255,255,255,.96);color:#15171a;border-radius:12px;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.place h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1}
+.place p{margin:4px 0 0;font-size:15px;max-width:32ch}
+.read{text-align:right;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;gap:2px;max-width:340px}
+.read small{display:block;font-size:13px;color:#5d636b}
+.read .mid{font-size:clamp(15px,1.8vw,19px);font-weight:700;white-space:nowrap}
+.read .st{font-size:clamp(14px,1.7vw,17px);font-weight:700}
+.stage{position:relative;flex:1;min-height:440px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none}
+.panel{padding:20px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;gap:18px}
+.back{color:var(--mut);font-size:14px;text-decoration:none}.back:hover{color:var(--ink);text-decoration:underline}
+h2{font-size:17px;margin:0 0 8px}
+.row,.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.sl label{font-weight:700}
+.sl output{font-variant-numeric:tabular-nums;color:var(--mut)}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--red);height:32px}
+.hint{color:var(--mut);font-size:14px;margin:6px 0 0}
+label.tg{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+label.tg input{width:22px;height:22px;accent-color:var(--red)}
+.vec{display:inline-block;position:relative;font-style:italic}
+.vec::before{content:"";position:absolute;left:1px;right:-1px;top:-1px;border-top:1.6px solid currentColor}
+.vec::after{content:"";position:absolute;right:-3px;top:-4.5px;border:3.5px solid transparent;border-left:6px solid currentColor;border-right:0}
+.note{background:var(--card);border-radius:12px;padding:10px 14px;font-size:15px}
+@media(min-width:761px){.scene{position:sticky;top:0;height:100vh}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.hud{flex-wrap:wrap}.read b{white-space:normal}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="scene" aria-label="Proef over kracht en beweging">
+    <div class="hud">
+      <div class="box place"><h1 id="title"></h1><p id="sub"></p></div>
+      <div class="box read" id="read" aria-live="polite"></div>
+    </div>
+    <div class="stage"><svg id="svg" viewBox="0 0 720 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Proefopstelling"></svg></div>
+  </section>
+
+  <section class="panel">
+    <a class="back" href="../index.html">← Alle applets</a>
+    <div>
+      <h2>Welke proef?</h2>
+      <div class="row"><button data-mode="ijs" aria-pressed="true">De ijsbaan</button><button data-mode="gal" aria-pressed="false">Gedachte-experiment van Galilei</button></div>
+    </div>
+    <div id="pi">
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <p class="hint" style="margin:0">Druk op de puck en sleep: zolang je vasthoudt, trekt er een kracht aan de puck (de rode pijl). Laat je los, dan is er geen trekkracht meer.</p>
+        <div><h2>Wrijving van het ijs</h2><div class="chips" id="fric"></div></div>
+        <div class="sl"><label for="sm">Massa van de puck</label><output id="om"></output><input type="range" id="sm" min="0.5" max="5" step="0.5" value="1"></div>
+        <div class="row"><button id="kick">Geef een duwtje naar rechts</button><button id="stopP">Puck stilleggen</button></div>
+        <div class="row">
+          <label class="tg"><input type="checkbox" id="tV" checked> <span>Snelheidsvector <b style="color:#1a8a4f"><span class="vec">v</span></b> tonen</span></label>
+          <label class="tg"><input type="checkbox" id="tFr" checked> <span>Resulterende kracht <b style="color:#e4002b"><span class="vec">F</span><sub>r</sub></b> tonen</span></label>
+          <label class="tg"><input type="checkbox" id="tTr" checked> Baan tonen (een stip per 0,2 s)</label>
+        </div>
+        <div class="note" id="inote"></div>
+      </div>
+    </div>
+    <div id="pg" hidden>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="sl"><label for="sb">Hellingshoek van de tweede helling</label><output id="ob"></output><input type="range" id="sb" min="0" max="60" step="5" value="35"></div>
+        <label class="tg"><input type="checkbox" id="tW"> Met wrijving</label>
+        <div class="row"><button class="primary" id="drop">Bal loslaten</button><button id="gReset">Opnieuw</button></div>
+        <p class="hint" style="margin:0">Zonder wrijving geraakt de bal altijd even hoog als het vertrekpunt. Maak de tweede helling minder steil: de bal moet verder rollen om die hoogte te bereiken. En als de tweede helling horizontaal is?</p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+{
+const G=9.81,$=id=>document.getElementById(id);
+const fmt=(x,n=1)=>(Math.abs(x)<5e-10?0:x).toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
+let mode="ijs";
+function arrow(x1,y1,x2,y2,c,w=4){const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy);if(L<3)return "";const ux=dx/L,uy=dy/L,h=Math.min(14,L*.45),bx=x2-ux*h,by=y2-uy*h;
+  return `<line x1="${x1}" y1="${y1}" x2="${bx}" y2="${by}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/><path d="M${x2} ${y2} L${bx-uy*h*.5} ${by+ux*h*.5} L${bx+uy*h*.5} ${by-ux*h*.5}Z" fill="${c}"/>`}
+const vlab=(x,y,c,sym,sub="")=>`<g transform="translate(${x} ${y})"><line x1="0" x2="11" y1="-17" y2="-17" stroke="${c}" stroke-width="1.6"/><path d="M14 -17 l-6 -3.5 v7z" fill="${c}"/><text font-size="18" font-weight="700" font-style="italic" fill="${c}">${sym}<tspan font-size="11" dy="4" font-style="normal">${sub}</tspan></text></g>`;
+/* ================= ijsbaan ================= */
+const PX=40,RX0=40,RY0=60,RW=640,RH=440; // 40 pixels per meter; ijsbaan van 16 m × 11 m
+const FRIC=[{n:"geen wrijving",mu:0},{n:"weinig wrijving",mu:.02},{n:"veel wrijving",mu:.15}];
+let fi=0,P={x:8,y:5.5,vx:0,vy:0},pull=null,trail=[],tAcc=0,wallHit=0;
+$("fric").innerHTML=FRIC.map((f,i)=>`<button data-f="${i}" aria-pressed="${i==fi}">${f.n}</button>`).join("");
+const mass=()=>+$("sm").value;
+function forces(){ // trekkracht en wrijving in newton
+  let fx=0,fy=0;if(pull){const dx=pull.x-P.x,dy=pull.y-P.y,d=Math.hypot(dx,dy);if(d>.05){const F=Math.min(10,d*2);fx=dx/d*F;fy=dy/d*F}}
+  const sp=Math.hypot(P.vx,P.vy),mu=FRIC[fi].mu;let wx=0,wy=0;if(sp>1e-3&&mu>0){wx=-P.vx/sp*mu*mass()*G;wy=-P.vy/sp*mu*mass()*G}
+  return {fx,fy,wx,wy,rx:fx+wx,ry:fy+wy}}
+function stepIce(dt){
+  const f=forces(),m=mass();let ax=f.rx/m,ay=f.ry/m;
+  const sp=Math.hypot(P.vx,P.vy);
+  // wrijving mag de puck niet laten omkeren
+  if(!pull&&sp>0&&FRIC[fi].mu>0&&sp<FRIC[fi].mu*G*dt){P.vx=0;P.vy=0;ax=0;ay=0}
+  P.vx+=ax*dt;P.vy+=ay*dt;P.x+=P.vx*dt;P.y+=P.vy*dt;
+  const r=.45,W=RW/PX,H=RH/PX;
+  if(P.x<r&&P.vx<0||P.x>W-r&&P.vx>0){P.vx=-P.vx;P.x=Math.max(r,Math.min(W-r,P.x));wallHit=.5}
+  if(P.y<r&&P.vy<0||P.y>H-r&&P.vy>0){P.vy=-P.vy;P.y=Math.max(r,Math.min(H-r,P.y));wallHit=.5}
+  tAcc+=dt;if(tAcc>=.2){tAcc-=.2;if(Math.hypot(P.vx,P.vy)>.02){trail.push([P.x,P.y]);if(trail.length>120)trail.shift()}}
+  wallHit=Math.max(0,wallHit-dt)}
+function status(){const f=forces(),Fr=Math.hypot(f.rx,f.ry),sp=Math.hypot(P.vx,P.vy);
+  if(wallHit>0)return ["#d17a00","De wand oefent een kracht uit: de snelheid verandert van zin"];
+  if(Fr<.01)return ["#1a8a4f",sp<.01?"F<sub>r</sub> = 0: de puck blijft in rust":"F<sub>r</sub> = 0: de puck blijft rechtdoor gaan met een constante snelheid (ERB)"];
+  if(sp<.02)return ["#e4002b","De puck komt in beweging: ze versnelt in de zin van F<sub>r</sub>"];
+  const c=(f.rx*P.vx+f.ry*P.vy)/(Fr*sp);
+  if(c>.97)return ["#e4002b","F<sub>r</sub> heeft dezelfde zin als v: de puck versnelt"];
+  if(c<-.97)return ["#e4002b","F<sub>r</sub> is tegengesteld aan v: de puck vertraagt"];
+  if(Math.abs(c)<.17)return ["#e4002b","F<sub>r</sub> staat loodrecht op v: de puck verandert van richting"];
+  return ["#e4002b","De grootte én de richting van v veranderen"]}
+function drawIce(){
+  const S=v=>({x:RX0+v.x*PX,y:RY0+v.y*PX}),p=S(P);let o="";
+  o+=`<rect x="${RX0-8}" y="${RY0-8}" width="${RW+16}" height="${RH+16}" rx="40" fill="#8a96a6"/><rect x="${RX0}" y="${RY0}" width="${RW}" height="${RH}" rx="34" fill="#eaf6fd"/>`;
+  o+=`<line x1="${RX0+RW/2}" x2="${RX0+RW/2}" y1="${RY0}" y2="${RY0+RH}" stroke="#e4002b" stroke-width="3" opacity=".35"/><circle cx="${RX0+RW/2}" cy="${RY0+RH/2}" r="60" fill="none" stroke="#1f6fd1" stroke-width="2.5" opacity=".35"/>`;
+  for(let m=0;m<=16;m+=2)o+=`<text x="${RX0+m*PX}" y="${RY0+RH+26}" text-anchor="middle" font-size="11" fill="#5d636b">${m}</text>`;
+  o+=`<text x="${RX0+RW+18}" y="${RY0+RH+26}" font-size="11" fill="#5d636b">m</text>`;
+  if($("tTr").checked)o+=trail.map(q=>{const s=S({x:q[0],y:q[1]});return `<circle cx="${s.x}" cy="${s.y}" r="3" fill="#15171a" opacity=".55"/>`}).join("");
+  const f=forces();
+  if(pull){const q=S(pull);o+=`<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="#5d636b" stroke-width="1.5" stroke-dasharray="4 4"/>`;o+=arrow(p.x,p.y,p.x+f.fx*12,p.y+f.fy*12,"#c2187a",4)+vlab(p.x+f.fx*12+8,p.y+f.fy*12-18,"#c2187a","F","trek")}
+  o+=`<circle data-puck cx="${p.x}" cy="${p.y}" r="18" fill="#2c3036" stroke="#15171a" stroke-width="2" style="cursor:grab"/><circle cx="${p.x-5}" cy="${p.y-5}" r="5" fill="#fff" opacity=".25"/>`;
+  if($("tFr").checked&&Math.hypot(f.rx,f.ry)>.01){const ex=p.x+f.rx*12,ey=p.y+f.ry*12;o+=arrow(p.x,p.y,ex,ey,"#e4002b",4.5)+vlab(ex+6,ey+18,"#e4002b","F","r")}
+  if($("tV").checked&&Math.hypot(P.vx,P.vy)>.02){const ex=p.x+P.vx*30,ey=p.y+P.vy*30;o+=arrow(p.x,p.y,ex,ey,"#1a8a4f",4.5)+vlab(ex+6,ey-6,"#1a8a4f","v")}
+  $("svg").innerHTML=o;
+  const st=status(),sp=Math.hypot(P.vx,P.vy),Fr=Math.hypot(f.rx,f.ry);
+  $("read").innerHTML=`<span><small>Snelheid</small><span class="mid" style="color:#1a8a4f">v = ${fmt(sp,2)} m/s</span></span><span><small>Resulterende kracht</small><span class="mid" style="color:#e4002b">F<sub>r</sub> = ${fmt(Fr,2)} N</span></span><span class="st" style="color:${st[0]}">${st[1]}</span>`;
+  $("om").textContent=fmt(mass(),1)+" kg";
+  $("inote").innerHTML=`<b>Eerste wet van Newton:</b> is de resulterende kracht nul, dan blijft een voorwerp in rust, of blijft het rechtdoor bewegen met een constante snelheid. Probeer het zonder wrijving: geef een duwtje en laat los. Met een grotere massa (meer traagheid) verandert de snelheid trager bij dezelfde kracht.`}
+/* ================= Galilei ================= */
+const AL=35*Math.PI/180,L1=5.5,FL=1,L3=60,H0=2.4,GS=55; // linkerhelling 35°, vlak stuk 1 m, beginhoogte 2,4 m, 55 px per m
+let B={s:0,v:0},rolling=false,maxH=null,lastV=0,flatDist=0;
+const beta=()=>+$("sb").value*Math.PI/180;
+const s0=()=>L1-H0/Math.sin(AL);
+function geo(s){ // plaats (m) en hellingshoek op afstand s langs de baan
+  if(s<L1)return {x:s*Math.cos(AL),y:(L1-s)*Math.sin(AL),th:-AL};
+  if(s<L1+FL)return {x:L1*Math.cos(AL)+(s-L1),y:0,th:0};
+  const b=beta(),d=s-L1-FL;return {x:L1*Math.cos(AL)+FL+d*Math.cos(b),y:d*Math.sin(b),th:b}}
+function stepGal(dt){
+  if(!rolling)return;const mu=$("tW").checked?.05:0;
+  for(let i=0;i<10;i++){const h=dt/10,g=geo(B.s);let a=-G*Math.sin(g.th);
+    if(mu>0){if(Math.abs(B.v)>1e-3)a-=Math.sign(B.v)*mu*G*Math.cos(g.th);else if(Math.abs(G*Math.sin(g.th))<=mu*G*Math.cos(g.th)){B.v=0;rolling=false;break}}
+    const pv=B.v;B.v+=a*h;if(mu>0&&pv!==0&&Math.sign(pv)!=Math.sign(B.v)&&Math.abs(G*Math.sin(g.th))<=mu*G*Math.cos(g.th)){B.v=0;rolling=false;break}
+    B.s+=B.v*h;if(B.s<0){B.s=0;B.v=Math.abs(B.v)}
+    if(lastV>0&&B.v<=0){maxH=geo(B.s).y}lastV=B.v;
+    if(beta()==0&&B.s>L1+FL)flatDist=B.s-L1-FL;
+    if(B.s>L1+FL+L3){rolling=false}}}
+function drawGal(){
+  const g=geo(B.s),bx=g.x*GS,cam=Math.max(0,bx-460),X=xm=>70+xm*GS-cam,Y=ym=>440-ym*GS;let o="";
+  o+=`<rect x="-200" y="440" width="1200" height="200" fill="#c9cfd4"/>`;
+  // baan
+  const pts=[];for(let s=0;s<=L1+FL+L3;s+=.25){const q=geo(s);pts.push(`${X(q.x)},${Y(q.y)}`)}
+  o+=`<polyline points="${pts.join(" ")}" fill="none" stroke="#8a6a3a" stroke-width="6" stroke-linejoin="round"/>`;
+  o+=`<polygon points="${pts.join(" ")} ${X(geo(L1+FL+L3).x)},440 ${X(0)},440" fill="#d9b382" opacity=".55"/>`;
+  // beginhoogte
+  o+=`<line x1="${X(0)-20}" x2="760" y1="${Y(H0)}" y2="${Y(H0)}" stroke="#1f6fd1" stroke-width="2" stroke-dasharray="8 6"/><text x="${Math.max(X(0)-16,10)}" y="${Y(H0)-8}" font-size="13" font-weight="700" fill="#1f6fd1">beginhoogte ${fmt(H0,1)} m</text>`;
+  if(maxH!=null)o+=`<text x="${Math.min(640,X(geo(B.s).x))}" y="${Y(maxH)-26}" text-anchor="middle" font-size="13" font-weight="700" fill="#1a8a4f">bereikte hoogte ${fmt(maxH,2)} m</text>`;
+  // bal (rust op de baan)
+  const r=14,cx=X(g.x)-Math.sin(g.th)*r,cy=Y(g.y)-Math.cos(g.th)*r; // middelpunt ligt loodrecht boven de baan
+  o+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#e4002b" stroke="#8a0019" stroke-width="2"/>`;
+  $("svg").innerHTML=o;
+  let st=rolling?"De bal rolt":"De bal ligt stil";if(beta()==0&&B.s>L1+FL&&rolling)st=$("tW").checked?"De wrijving remt de bal af":"Zonder wrijving rolt de bal eeuwig door met een constante snelheid";
+  $("read").innerHTML=`<span><small>Snelheid</small><span class="mid">v = ${fmt(Math.abs(B.v),2)} m/s</span></span><span><small>Hoogte</small><span class="mid">h = ${fmt(g.y,2)} m</span></span>${beta()==0&&flatDist>0?`<span><small>Afgelegde weg op het horizontale stuk</small><span class="mid">${fmt(flatDist,1)} m</span></span>`:""}<span class="st">${st}</span>`;
+  $("ob").textContent=$("sb").value+"°"+($("sb").value=="0"?" (horizontaal)":"");}
+function resetGal(){B={s:s0(),v:0};rolling=false;maxH=null;lastV=0;flatDist=0}
+/* ================= algemeen ================= */
+let last=0;
+function loop(now){const dt=Math.min(.033,(now-last)/1000||0);last=now;
+  if(mode=="ijs"){stepIce(dt);drawIce()}else{stepGal(dt);drawGal()}requestAnimationFrame(loop)}
+function setMode(m){mode=m;document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode==m));$("pi").hidden=m!="ijs";$("pg").hidden=m!="gal";
+  $("title").textContent=m=="ijs"?"De ijsbaan":"Gedachte-experiment van Galilei";
+  $("sub").textContent=m=="ijs"?"Trek aan de puck en kijk hoe de snelheid verandert.":"Hoe ver rolt de bal op de tweede helling?";if(m=="gal")resetGal()}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.mode)setMode(d.mode);else if(d.f!=null){fi=+d.f;document.querySelectorAll("[data-f]").forEach(x=>x.setAttribute("aria-pressed",x==b))}});
+$("kick").onclick=()=>{P.vx+=2/mass()};$("stopP").onclick=()=>{P={x:8,y:5.5,vx:0,vy:0};trail=[]};
+$("drop").onclick=()=>{resetGal();rolling=true};$("gReset").onclick=resetGal;
+$("sb").addEventListener("input",resetGal);$("tW").addEventListener("change",resetGal);
+const svg=$("svg");
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+const toM=q=>({x:(q.x-RX0)/PX,y:(q.y-RY0)/PX});
+svg.addEventListener("pointerdown",e=>{if(mode!="ijs")return;const q=toM(pt(e));if(Math.hypot(q.x-P.x,q.y-P.y)>1.2)return;pull={x:P.x,y:P.y};svg.setPointerCapture(e.pointerId);e.preventDefault()});
+svg.addEventListener("pointermove",e=>{if(pull)pull=toM(pt(e))});
+["pointerup","pointercancel"].forEach(t=>svg.addEventListener(t,()=>pull=null));
+setMode("ijs");requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

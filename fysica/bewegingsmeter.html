@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bewegingsmeter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: helder klaslabo, groot leesbaar op een beamer
+IDEA: een karretje op een rail met meetlat en tikkerstrook; zelf gas geven en remmen, live x(t)-, v(t)- en a(t)-grafieken
+LAYOUT: rail en grafieken links, bediening rechts; onder 760px gestapeld
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eef0f2);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dde1e6,#2d3238);--card:light-dark(#f4f6f8,#1b1e22);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);min-height:100vh}
+.scene{display:flex;flex-direction:column;background:linear-gradient(#eef3f6,#e3e9ee);min-height:640px}
+.hud{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 0}
+.box{background:rgba(255,255,255,.96);color:#15171a;border-radius:12px;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.place h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1}
+.place p{margin:4px 0 0;font-size:15px;max-width:30ch}
+.read{display:grid;grid-template-columns:auto auto;gap:0 14px;font-variant-numeric:tabular-nums;align-items:baseline}
+.read small{font-size:13px;color:#5d636b;text-align:right}
+.read b{font-size:clamp(16px,2vw,21px);white-space:nowrap}
+.read .kind{grid-column:1/-1;text-align:right;font-weight:700;font-size:15px;margin-top:2px}
+.stage{position:relative;flex:1;min-height:480px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none}
+.panel{padding:20px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;gap:18px}
+.back{color:var(--mut);font-size:14px;text-decoration:none}.back:hover{color:var(--ink);text-decoration:underline}
+h2{font-size:17px;margin:0 0 8px}
+.row,.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer;touch-action:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.pedals{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pedals button{min-height:70px;font-size:18px;font-weight:700}
+.pedals .gas{background:#1a8a4f;border-color:#1a8a4f;color:#fff}.pedals .rem{background:#c2187a;border-color:#c2187a;color:#fff}
+.pedals button.on{filter:brightness(1.25);box-shadow:inset 0 3px 8px rgba(0,0,0,.35)}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.sl label{font-weight:700}
+.sl output{font-variant-numeric:tabular-nums;color:var(--mut)}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--red);height:32px}
+.hint{color:var(--mut);font-size:14px;margin:6px 0 0}
+label.tg{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+label.tg input{width:22px;height:22px;accent-color:var(--red)}
+.tblwrap{overflow-x:auto;max-height:340px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:14px;color:var(--mut);font-weight:700;position:sticky;top:0;background:var(--bg)}
+.empty td{text-align:left;color:var(--mut);white-space:normal}
+.formula{font-size:18px;font-weight:700;background:var(--card);border-radius:10px;padding:10px 14px;display:flex;flex-direction:column;gap:4px}
+@media(min-width:761px){.scene{position:sticky;top:0;height:100vh}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.hud{flex-wrap:wrap}.read b{white-space:normal}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="scene" aria-label="Karretje op een rail met grafieken">
+    <div class="hud">
+      <div class="box place"><h1>Bewegingsmeter</h1><p id="sub">Geef gas of rem, of kies een beweging.</p></div>
+      <div class="box read" id="read" aria-live="polite"></div>
+    </div>
+    <div class="stage"><svg id="svg" viewBox="0 0 720 620" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Rail en grafieken"></svg></div>
+  </section>
+
+  <section class="panel">
+    <a class="back" href="../index.html">← Alle applets</a>
+    <div>
+      <h2>Zelf rijden</h2>
+      <div class="pedals"><button class="rem" id="brake">◀ Remmen</button><button class="gas" id="gas">Gas geven ▶</button></div>
+      <p class="hint">Houd een knop ingedrukt (of de pijltjestoetsen ← en →). Laat je los, dan rijdt het karretje met een constante snelheid verder.</p>
+      <div class="sl"><label for="sa">Versnelling bij gas geven en remmen</label><output id="oa"></output><input type="range" id="sa" min="0.5" max="3" step="0.5" value="1.5"></div>
+      <label class="tg"><input type="checkbox" id="tRev"> Remmen mag doorgaan tot achteruit rijden</label>
+    </div>
+    <div>
+      <h2>Of kies een beweging</h2>
+      <div class="chips" id="presets"></div>
+    </div>
+    <div class="row"><button class="primary" id="go">▶ Start</button><button id="reset">Opnieuw</button></div>
+    <div class="row">
+      <label class="tg"><input type="checkbox" id="tTik" checked> Tikkerstrook (een stip per 0,5 s)</label>
+      <label class="tg"><input type="checkbox" id="tA" checked> a(t)-grafiek tonen</label>
+      <label class="tg"><input type="checkbox" id="tArea"> Oppervlakte onder de v(t)-grafiek tonen</label>
+      <label class="tg"><input type="checkbox" id="tVec"> Snelheidsvector tonen</label>
+      <label class="tg"><input type="checkbox" id="tF"> Formules tonen</label>
+    </div>
+    <div class="formula" id="formula" hidden><span>v = Δx / Δt</span><span>a = Δv / Δt</span><span style="font-size:15px;font-weight:400">ERB: x = x₀ + v · t &nbsp;·&nbsp; EVRB: v = v₀ + a · t en x = x₀ + v₀ · t + ½ · a · t²</span></div>
+    <div>
+      <h2>Meettabel</h2>
+      <div class="row" style="margin-bottom:8px"><button id="note">Meting noteren</button><button id="clear">Tabel wissen</button>
+        <label class="tg"><input type="checkbox" id="tAuto" checked> Elke seconde automatisch noteren</label></div>
+      <div class="tblwrap"><table><thead><tr><th>t (s)</th><th>x (m)</th><th>v (m/s)</th><th>a (m/s²)</th></tr></thead><tbody id="tb"></tbody></table></div>
+    </div>
+  </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=(x,n=2)=>(Math.abs(x)<5e-10?0:x).toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
+const L=40,TMAX0=12; // rail van 40 m; tijdas start op 12 s
+// vaste bewegingen: x0, v0 en stukken [duur, versnelling]
+const PRESETS=[
+ {n:"In rust",x0:10,v0:0,seg:[[10,0]]},
+ {n:"ERB vooruit",x0:2,v0:3,seg:[[11,0]]},
+ {n:"ERB achteruit",x0:36,v0:-3,seg:[[11,0]]},
+ {n:"Versnellen (EVRB)",x0:0,v0:0,seg:[[8,1]]},
+ {n:"Vertragen (EVRB)",x0:0,v0:6,seg:[[6,-1],[3,0]]},
+ {n:"Rit van Noor met de step",x0:0,v0:0,seg:[[3,1.5],[4,0],[3,-1.5]]}
+];
+let pre=-1,run=false,n=0,pend=0,t=0,x=0,v=0,a=0,hist=[],rows=[],gas=false,brk=false,lastAuto=-1,tmax=TMAX0;
+$("presets").innerHTML=PRESETS.map((p,i)=>`<button data-p="${i}" aria-pressed="false">${p.n}</button>`).join("");
+const acc=()=>+$("sa").value;
+function reset(){run=false;n=0;pend=0;t=0;hist=[];lastAuto=-1;tmax=TMAX0;const p=PRESETS[pre];x=p?p.x0:2;v=p?p.v0:0;a=0;hist.push([0,x,v,a]);$("go").textContent="▶ Start";if($("tAuto").checked)rows=[];addRow(true);renderTable()}
+function presetA(tt){const p=PRESETS[pre];let s=0;for(const [d,aa] of p.seg){if(tt<s+d)return aa;s+=d}return null} // null = einde
+function kind(){if(Math.abs(v)<1e-6&&Math.abs(a)<1e-9)return "in rust";
+  if(Math.abs(a)<1e-9)return v>0?"ERB vooruit":"ERB achteruit";
+  return (a*v>0||Math.abs(v)<1e-6)?"EVRB: het karretje versnelt":"EVRB: het karretje vertraagt"}
+// ---------- tekenen ----------
+const svg=$("svg"),RX0=40,RX1=690,PXM=(RX1-RX0)/L;
+function chart(y0,h,label,unit,key,col,lo,hi){
+  const X0=70,X1=700,X=tt=>X0+tt/tmax*(X1-X0),Y=val=>y0+h-(val-lo)/(hi-lo)*h;
+  let o=`<rect x="12" y="${y0-14}" width="696" height="${h+44}" rx="8" fill="#fff" stroke="#dde1e6"/>`;
+  const step=hi-lo>30?10:hi-lo>12?5:hi-lo>3?1:.5;
+  for(let val=Math.ceil(lo/step)*step;val<=hi+1e-9;val+=step){o+=`<line x1="${X0}" x2="${X1}" y1="${Y(val)}" y2="${Y(val)}" stroke="${Math.abs(val)<1e-9?"#15171a":"#eef1f4"}" stroke-width="${Math.abs(val)<1e-9?1.3:1}"/><text x="${X0-6}" y="${Y(val)+4}" text-anchor="end" font-size="11" fill="#5d636b">${fmt(val,step<1?1:0)}</text>`}
+  const ts=tmax>16?2:1;for(let tt=0;tt<=tmax+1e-9;tt+=ts)o+=`<line x1="${X(tt)}" x2="${X(tt)}" y1="${y0}" y2="${y0+h}" stroke="#eef1f4"/><text x="${X(tt)}" y="${y0+h+14}" text-anchor="middle" font-size="10" fill="#5d636b">${tt}</text>`;
+  o+=`<line x1="${X0}" x2="${X0}" y1="${y0}" y2="${y0+h}" stroke="#15171a" stroke-width="1.3"/><text x="16" y="${y0+4}" font-size="13" font-weight="700" fill="${col}">${label}</text><text x="16" y="${y0+20}" font-size="11" fill="#5d636b">(${unit})</text><text x="${X1}" y="${y0+h+28}" text-anchor="end" font-size="11" fill="#5d636b">t (s)</text>`;
+  if(key==2&&$("tArea").checked&&hist.length>1){const z=Y(0);o+=`<path d="M${X(hist[0][0])} ${z} ${hist.map(p=>`L${X(p[0])} ${Y(p[2])}`).join(" ")} L${X(hist[hist.length-1][0])} ${z}Z" fill="#1f6fd1" fill-opacity=".18"/>`}
+  if(hist.length>1)o+=`<polyline points="${hist.map(p=>`${X(p[0])},${Y(Math.max(lo,Math.min(hi,p[key])))}`).join(" ")}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linejoin="round"/>`;
+  const lp=hist[hist.length-1];o+=`<circle cx="${X(lp[0])}" cy="${Y(Math.max(lo,Math.min(hi,lp[key])))}" r="4.5" fill="${col}"/>`;
+  return o}
+function draw(){
+  let o="";
+  // rail met meetlat
+  o+=`<rect x="${RX0-14}" y="96" width="${RX1-RX0+28}" height="10" rx="3" fill="#8a96a6"/>`;
+  for(let m=0;m<=L;m++){const px=RX0+m*PXM,maj=m%5==0;o+=`<line x1="${px}" x2="${px}" y1="106" y2="${maj?120:113}" stroke="#15171a" stroke-width="${maj?1.4:.7}"/>${maj?`<text x="${px}" y="133" text-anchor="middle" font-size="11" fill="#15171a">${m}</text>`:""}`}
+  o+=`<text x="${RX1+14}" y="133" font-size="11" fill="#15171a">m</text>`;
+  // tikkerstrook
+  if($("tTik").checked){o+=`<rect x="${RX0-14}" y="142" width="${RX1-RX0+28}" height="18" fill="#fffbea" stroke="#d9c98a"/>`;
+    for(const p of hist)if(Math.abs(p[0]/.5-Math.round(p[0]/.5))<1e-6)o+=`<circle cx="${RX0+p[1]*PXM}" cy="151" r="3.2" fill="#15171a"/>`}
+  // karretje
+  const cx=RX0+x*PXM;o+=`<g transform="translate(${cx} 96)"><rect x="-26" y="-30" width="52" height="24" rx="5" fill="#e4002b" stroke="#8a0019" stroke-width="2"/><circle cx="-14" cy="-4" r="6" fill="#2c3036"/><circle cx="14" cy="-4" r="6" fill="#2c3036"/><line x1="0" x2="0" y1="-30" y2="-40" stroke="#5d636b" stroke-width="2"/></g>`;
+  if($("tVec").checked&&Math.abs(v)>.01){const len=v*14,dir=Math.sign(v);o+=`<line x1="${cx}" y1="50" x2="${cx+len-dir*10}" y2="50" stroke="#1f6fd1" stroke-width="4" stroke-linecap="round"/><path d="M${cx+len} 50 l${-dir*12} -7 v14z" fill="#1f6fd1"/><text x="${cx+len+dir*8}" y="46" text-anchor="${dir>0?"start":"end"}" font-size="16" font-weight="700" font-style="italic" fill="#1f6fd1">v</text>`}
+  // grafieken
+  const vs=hist.map(p=>p[2]),vmax=Math.max(4,...vs.map(Math.abs)),vlo=Math.min(0,...vs)<-.01?-Math.ceil(vmax):0,vhi=Math.ceil(vmax);
+  const showA=$("tA").checked,h=showA?92:140,gap=showA?138:180;
+  o+=chart(195,h,"x","m",1,"#15171a",0,L);
+  o+=chart(195+gap,h,"v","m/s",2,"#1f6fd1",vlo,vhi);
+  if(showA)o+=chart(195+2*gap,h,"a","m/s²",3,"#c2187a",-3,3);
+  if($("tArea").checked&&hist.length>1){let dist=0,disp=0;for(let i=1;i<hist.length;i++){const dt=hist[i][0]-hist[i-1][0],vm=(hist[i][2]+hist[i-1][2])/2;disp+=vm*dt;dist+=Math.abs(vm)*dt}
+    o+=`<text x="700" y="${195+gap-2}" text-anchor="end" font-size="12" font-weight="700" fill="#1f6fd1">oppervlakte = verplaatsing Δx = ${fmt(disp,2)} m</text>`}
+  svg.innerHTML=o;
+  $("read").innerHTML=`<small>tijd</small><b>t = ${fmt(t,1)} s</b><small>plaats</small><b>x = ${fmt(x,2)} m</b><small>snelheid</small><b>v = ${fmt(v,2)} m/s (${fmt(v*3.6,1)} km/h)</b><small>versnelling</small><b>a = ${fmt(a,2)} m/s²</b><span class="kind">${kind()}</span>`;
+  $("oa").textContent=fmt(acc(),1)+" m/s²";
+}
+// ---------- simulatie ----------
+let last=0;
+function step(now){
+  const dt=Math.min(.05,(now-last)/1000||0);last=now;
+  // vaste stapjes van 0,01 s; de tijd is altijd een geheel aantal stapjes (geen afrondingsfouten)
+  if(run){pend+=dt;while(pend>=.01-1e-9&&run){pend-=.01;const h=.01;
+      if(pre>=0){const aa=presetA(t);if(aa==null){run=false;a=0;$("go").textContent="▶ Start";break}a=aa}
+      else{a=gas?acc():brk?-acc():0;if(brk&&!$("tRev").checked&&v<=0){v=0;a=0}}
+      const v0=v;v+=a*h;if(pre<0&&brk&&!$("tRev").checked&&v<0)v=0;
+      if(Math.abs(v)<1e-9)v=0;
+      x+=(v0+v)/2*h;n++;t=n/100;
+      if(x<=0&&v<0||x>=L&&v>0){x=Math.max(0,Math.min(L,x));v=0;a=0;if(pre>=0){run=false;$("go").textContent="▶ Start"}}
+      if(n%5==0)hist.push([t,x,v,a]);
+      if($("tAuto").checked&&n%100==0)addRow(true);
+      if(t>tmax-.05)tmax=Math.min(30,tmax+4)}
+  }
+  draw();requestAnimationFrame(step)}
+function addRow(auto){const r=[Math.round(t*100)/100,x,v,a];if(auto&&rows.length&&rows[rows.length-1][0]===r[0])return;rows.push(r);renderTable()}
+function renderTable(){$("tb").innerHTML=rows.length?rows.map(r=>`<tr><td>${fmt(r[0],1)}</td><td>${fmt(r[1],2)}</td><td>${fmt(r[2],2)}</td><td>${fmt(r[3],2)}</td></tr>`).join(""):`<tr class="empty"><td colspan="4">Nog geen metingen.</td></tr>`}
+// ---------- bediening ----------
+$("go").onclick=()=>{if(pre>=0&&presetA(t)==null)reset();run=!run;$("go").textContent=run?"❚❚ Pauze":"▶ Start"};
+$("reset").onclick=reset;
+$("note").onclick=()=>addRow(false);$("clear").onclick=()=>{rows=[];renderTable()};
+$("tF").onchange=()=>$("formula").hidden=!$("tF").checked;
+document.addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(!b)return;pre=+b.dataset.p;document.querySelectorAll("[data-p]").forEach(x=>x.setAttribute("aria-pressed",x==b));$("sub").textContent=PRESETS[pre].n+": klik op Start.";reset()});
+function freeMode(){if(pre>=0){pre=-1;document.querySelectorAll("[data-p]").forEach(x=>x.setAttribute("aria-pressed","false"));$("sub").textContent="Geef gas of rem, of kies een beweging.";reset()}if(!run){run=true;$("go").textContent="❚❚ Pauze"}}
+for(const [id,set] of [["gas",s=>gas=s],["brake",s=>brk=s]]){const b=$(id);
+  b.addEventListener("pointerdown",e=>{e.preventDefault();freeMode();set(true);b.classList.add("on");b.setPointerCapture(e.pointerId)});
+  ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>b.addEventListener(ev,()=>{set(false);b.classList.remove("on")}))}
+addEventListener("keydown",e=>{if(e.target.closest("input"))return;if(e.key=="ArrowRight"){freeMode();gas=true;$("gas").classList.add("on");e.preventDefault()}if(e.key=="ArrowLeft"){freeMode();brk=true;$("brake").classList.add("on");e.preventDefault()}});
+addEventListener("keyup",e=>{if(e.key=="ArrowRight"){gas=false;$("gas").classList.remove("on")}if(e.key=="ArrowLeft"){brk=false;$("brake").classList.remove("on")}});
+reset();requestAnimationFrame(step);
+}
+</script>
+</body>
+</html>
