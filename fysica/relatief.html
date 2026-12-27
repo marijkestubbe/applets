@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rust en beweging zijn relatief</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: helder klaslabo, groot leesbaar op een beamer
+IDEA: een trein langs een perron; kies het referentiepunt en de "camera" beweegt mee, met snelheidspijlen t.o.v. dat referentiepunt
+LAYOUT: scène links, bediening rechts; onder 760px gestapeld
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eef0f2);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dde1e6,#2d3238);--card:light-dark(#f4f6f8,#1b1e22);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);min-height:100vh}
+.scene{display:flex;flex-direction:column;background:linear-gradient(#bfe0f5,#e6f2fa 55%,#9fb08a 55%);min-height:560px}
+.hud{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 0}
+.box{background:rgba(255,255,255,.96);color:#15171a;border-radius:12px;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.place h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1}
+.place p{margin:4px 0 0;font-size:15px;max-width:32ch}
+.read{text-align:right;font-weight:700;font-size:clamp(15px,1.8vw,18px);max-width:30ch}
+.read small{display:block;font-size:13px;color:#5d636b;font-weight:400}
+.stage{position:relative;flex:1;min-height:400px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.panel{padding:20px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;gap:18px}
+.back{color:var(--mut);font-size:14px;text-decoration:none}.back:hover{color:var(--ink);text-decoration:underline}
+h2{font-size:17px;margin:0 0 8px}
+.row,.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.sl label{font-weight:700}
+.sl output{font-variant-numeric:tabular-nums;color:var(--mut)}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--red);height:32px}
+label.tg{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+label.tg input{width:22px;height:22px;accent-color:var(--red)}
+.tblwrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--mut)}
+td.n{text-align:right;white-space:nowrap}
+.rust{color:#1a8a4f;font-weight:700}.bew{color:#e4002b;font-weight:700}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.note{background:var(--card);border-radius:12px;padding:10px 14px;font-size:15px}
+.q{display:flex;flex-direction:column;gap:6px}
+.q details{background:var(--card);border-radius:10px;padding:8px 12px}
+.q summary{cursor:pointer;font-weight:700}
+@media(min-width:761px){.scene{position:sticky;top:0;height:100vh}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.hud{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="scene" aria-label="Trein langs een perron">
+    <div class="hud">
+      <div class="box place"><h1>Rust en beweging zijn relatief</h1><p id="sub"></p></div>
+      <div class="box read" id="read" aria-live="polite"></div>
+    </div>
+    <div class="stage"><svg id="svg" viewBox="0 130 720 350" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Trein, reizigers, fotograaf en boom"></svg></div>
+  </section>
+
+  <section class="panel">
+    <a class="back" href="../index.html">← Alle applets</a>
+    <div>
+      <h2>Kies het referentiepunt</h2>
+      <div class="chips" id="refs"></div>
+      <p style="color:var(--mut);font-size:14px;margin:6px 0 0">Je kijkt mee vanuit het referentiepunt: het staat altijd stil in het midden van het beeld.</p>
+    </div>
+    <div class="sl"><label for="st">Snelheid van de trein (t.o.v. het perron)</label><output id="ot"></output><input type="range" id="st" min="0" max="20" step="1" value="8"></div>
+    <div class="sl"><label for="sw">Wandelsnelheid van Lien in de trein (t.o.v. de trein)</label><output id="ow"></output><input type="range" id="sw" min="0" max="3" step="0.5" value="1.5"></div>
+    <div class="row"><button class="primary" id="go">❚❚ Pauze</button>
+      <label class="tg"><input type="checkbox" id="tV" checked> Snelheidspijlen tonen</label>
+      <label class="tg"><input type="checkbox" id="tX" checked> Referentiestelsel (x-as) tonen</label></div>
+    <div>
+      <h2>Ten opzichte van het referentiepunt</h2>
+      <div class="tblwrap"><table><thead><tr><th>Voorwerp</th><th style="text-align:right">Snelheid</th><th>Rust of beweging?</th></tr></thead><tbody id="tb"></tbody></table></div>
+    </div>
+    <div class="q">
+      <h2>Denkvragen</h2>
+      <details><summary>Is Jonas (zittend in de trein) in rust of in beweging?</summary>Dat hangt af van het referentiepunt. Ten opzichte van de trein is hij in rust, ten opzichte van het perron is hij in beweging.</details>
+      <details><summary>Kan de fotograaf op het perron ook bewegen?</summary>Ja: kies de trein als referentiepunt. Dan beweegt de fotograaf, samen met het perron en de boom, naar links.</details>
+      <details><summary>Kan Lien in rust zijn t.o.v. het perron, terwijl ze in de rijdende trein wandelt?</summary>Ja: als ze naar achteren wandelt, even snel als de trein vooruit rijdt. Probeer het: trein 3 m/s en wandelsnelheid 3 m/s. Kijk naar de tabel op het moment dat Lien naar achteren wandelt (met het perron als referentiepunt).</details>
+    </div>
+    <div class="note"><b>Besluit:</b> om rust en beweging te beschrijven, heb je een <b>referentiepunt</b> nodig. Hetzelfde voorwerp kan tegelijk in rust zijn t.o.v. het ene referentiepunt en in beweging t.o.v. een ander. Rust en beweging zijn <b>relatieve begrippen</b>.</div>
+  </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=(x,n=1)=>(Math.abs(x)<5e-10?0:x).toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
+const PX=18,W=90,TL=26; // 18 px per meter; de wereld herhaalt zich elke 90 m; trein van 26 m
+const OBJ=[{k:"foto",n:"Fotograaf op het perron",c:"#1f6fd1"},{k:"boom",n:"Boom naast het perron",c:"#2f7d3a"},{k:"trein",n:"Trein",c:"#e4002b"},{k:"jonas",n:"Jonas (zit in de trein)",c:"#c2187a"},{k:"lien",n:"Lien (wandelt in de trein)",c:"#d17a00"}];
+let ref="foto",run=true,xt=-10,xl=4,dirL=1; // xt: achterkant trein t.o.v. perron; xl: plaats van Lien in de trein
+$("refs").innerHTML=OBJ.filter(o=>o.k!="boom").map(o=>`<button data-r="${o.k}" aria-pressed="${o.k==ref}">${o.n.replace(/ \(.*/,"")}</button>`).join("");
+const vt=()=>+$("st").value,vw=()=>+$("sw").value*dirL;
+const XFOTO=0,XBOOM=-12,XJONAS=8; // plaatsen in m (fotograaf en boom t.o.v. perron, Jonas t.o.v. trein)
+function pos(){return {foto:XFOTO,boom:XBOOM,trein:xt+TL/2,jonas:xt+XJONAS,lien:xt+xl}}
+function vel(){return {foto:0,boom:0,trein:vt(),jonas:vt(),lien:vt()+vw()}}
+function step(dt){xt+=vt()*dt;if(xt>W/2)xt-=W; // trein komt telkens opnieuw voorbij
+  xl+=vw()*dt;if(xl>TL-3){xl=TL-3;dirL=-1}if(xl<3){xl=3;dirL=1}}
+function arrow(x,y,len,c){if(Math.abs(len)<2)return `<circle cx="${x}" cy="${y}" r="4" fill="${c}"/>`;const d=Math.sign(len),h=Math.min(12,Math.abs(len)*.5);return `<line x1="${x}" x2="${x+len-d*h}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="4" stroke-linecap="round"/><path d="M${x+len} ${y} l${-d*h} -7 v14z" fill="${c}"/>`}
+function person(x,y,c,sit){return sit?`<g transform="translate(${x} ${y})"><circle cy="-38" r="7" fill="#f0c9a0"/><rect x="-7" y="-30" width="14" height="18" rx="4" fill="${c}"/><rect x="-7" y="-14" width="18" height="6" rx="3" fill="#444"/><rect x="-12" y="-30" width="5" height="24" fill="#7a5a3a"/></g>`
+  :`<g transform="translate(${x} ${y})"><circle cy="-44" r="7" fill="#f0c9a0"/><rect x="-7" y="-36" width="14" height="22" rx="4" fill="${c}"/><line x1="-3" x2="-5" y1="-14" y2="0" stroke="#333" stroke-width="4"/><line x1="3" x2="5" y1="-14" y2="0" stroke="#333" stroke-width="4"/></g>`}
+function draw(){
+  const P=pos(),V=vel(),cam=P[ref],cx=360,X=x=>{let d=x-cam;d=((d+W/2)%W+W)%W-W/2;return cx+d*PX},vr=V[ref];
+  let o="";
+  // vaste decor (perron, palen, bergen) bewegen samen met het perron
+  const g0=X(0);
+  for(let k=-3;k<=3;k++){const bx=((g0-cx)*.3%300+300)%300+cx-450+k*300;o+=`<path d="M${bx} 250 l80 -90 l60 50 l70 -70 l90 110z" fill="#a9c3d6"/>`}
+  o+=`<rect x="0" y="250" width="720" height="600" fill="#9fb08a"/><rect x="0" y="372" width="720" height="16" fill="#8a7a6a"/>`;
+  for(let m=-W;m<=W;m+=2){const x=X(m);if(x>-20&&x<740)o+=`<rect x="${x-6}" y="374" width="12" height="12" fill="#6b5a4a"/>`}
+  o+=`<rect x="0" y="366" width="720" height="5" fill="#555"/>`;
+  // perron en palen
+  o+=`<rect x="${X(-25)}" y="392" width="${50*PX}" height="26" fill="#c9cfd4" stroke="#8a96a6"/>`;
+  for(const m of [-20,-5,10,25]){const x=X(m);o+=`<rect x="${x-3}" y="300" width="6" height="92" fill="#8a96a6"/><rect x="${x-12}" y="296" width="24" height="8" fill="#5d636b"/>`}
+  // boom
+  {const x=X(XBOOM);o+=`<rect x="${x-5}" y="330" width="10" height="62" fill="#7a5a3a"/><circle cx="${x}" cy="318" r="28" fill="#2f7d3a"/>`}
+  // fotograaf
+  {const x=X(XFOTO);o+=person(x,418,"#1f6fd1",false)+`<rect x="${x+6}" y="${370}" width="14" height="10" rx="2" fill="#222"/>`}
+  // trein (met doorzichtige wand)
+  {const x0=X(xt),L=TL*PX;o+=`<rect x="${x0}" y="270" width="${L}" height="92" rx="14" fill="#ffffff" fill-opacity=".6" stroke="#e4002b" stroke-width="4"/><rect x="${x0}" y="270" width="${L}" height="16" rx="8" fill="#e4002b"/><line x1="${x0+6}" x2="${x0+L-6}" y1="350" y2="350" stroke="#e4002b" stroke-width="3"/>`;
+    for(const w of [3,9,15,21])o+=`<circle cx="${x0+w*PX}" cy="364" r="9" fill="#2c3036"/>`;
+    o+=person(X(P.jonas),350,"#c2187a",true)+person(X(P.lien),350,"#d17a00",false)}
+  // referentiestelsel
+  if($("tX").checked){o+=`<line x1="20" x2="705" y1="450" y2="450" stroke="#15171a" stroke-width="1.6"/><path d="M712 450 l-10 -5 v10z" fill="#15171a"/><text x="712" y="472" text-anchor="end" font-size="13" font-style="italic" font-weight="700">x (m)</text>`;
+    for(let m=-18;m<=18;m+=2){const x=cx+m*PX;o+=`<line x1="${x}" x2="${x}" y1="${m%10==0?443:446}" y2="${m%10==0?457:454}" stroke="#15171a"/>${m%10==0?`<text x="${x}" y="472" text-anchor="middle" font-size="12">${m}</text>`:""}`}
+    o+=`<circle cx="${cx}" cy="450" r="5" fill="#15171a"/><text x="${cx}" y="436" text-anchor="middle" font-size="12" font-weight="700">referentiepunt</text>`}
+  // snelheidspijlen t.o.v. het referentiepunt
+  if($("tV").checked){const ys={foto:300,boom:270,trein:252,jonas:276,lien:258},S=10;
+    for(const ob of OBJ){const v=V[ob.k]-vr,x=ob.k=="trein"?X(xt)+TL*PX/2:X(P[ob.k]),y=ob.k=="foto"?346:ob.k=="boom"?280:ob.k=="trein"?256:ob.k=="jonas"?296:290;
+      if(x<-40||x>760)continue;o+=arrow(x,y,v*S,ob.c)}}
+  $("svg").innerHTML=o;
+  const name=OBJ.find(q=>q.k==ref).n.replace(/ \(.*/,"");
+  $("read").innerHTML=`<small>referentiepunt</small>${name}<small>De camera beweegt mee met ${ref=="foto"?"de fotograaf (het perron)":ref=="trein"?"de trein":ref=="jonas"?"Jonas":"Lien"}.</small>`;
+  $("tb").innerHTML=OBJ.map(ob=>{const v=V[ob.k]-vr,r=Math.abs(v)<1e-9;return `<tr><td><span class="dot" style="background:${ob.c}"></span>${ob.n}${ob.k==ref?" <small>(referentiepunt)</small>":""}</td><td class="n">${fmt(v,1)} m/s</td><td class="${r?"rust":"bew"}">${r?"in rust":"in beweging "+(v>0?"(naar rechts)":"(naar links)")}</td></tr>`}).join("");
+  $("ot").textContent=`${vt()} m/s = ${fmt(vt()*3.6,1)} km/h`;$("ow").textContent=`${fmt(+$("sw").value,1)} m/s`;
+  $("sub").textContent="Positieve zin naar rechts. Snelheden gemeten t.o.v. het gekozen referentiepunt.";
+}
+let last=0;function loop(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(run)step(dt);draw();requestAnimationFrame(loop)}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(!b)return;ref=b.dataset.r;document.querySelectorAll("[data-r]").forEach(x=>x.setAttribute("aria-pressed",x==b))});
+$("go").onclick=()=>{run=!run;$("go").textContent=run?"❚❚ Pauze":"▶ Verder"};
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
