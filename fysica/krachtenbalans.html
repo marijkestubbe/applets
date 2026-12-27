@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Krachtenbalans: fietser en parachutist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: helder klaslabo, groot leesbaar op een beamer
+IDEA: een fietser die trapt tegen een wrijving die groeit met de snelheid, en een parachutist die valt tot zijn eindsnelheid; krachten als pijlen, live v(t)-grafiek
+LAYOUT: scène links, bediening rechts; onder 760px gestapeld
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eef0f2);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dde1e6,#2d3238);--card:light-dark(#f4f6f8,#1b1e22);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);min-height:100vh}
+.scene{display:flex;flex-direction:column;background:linear-gradient(#bfe0f5,#e6f2fa);min-height:620px}
+.hud{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 0}
+.box{background:rgba(255,255,255,.96);color:#15171a;border-radius:12px;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.place h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1}
+.place p{margin:4px 0 0;font-size:15px;max-width:30ch}
+.read{display:grid;grid-template-columns:auto auto;gap:0 12px;font-variant-numeric:tabular-nums;align-items:baseline}
+.read small{font-size:13px;color:#5d636b;text-align:right}
+.read b{font-size:clamp(15px,1.9vw,20px);white-space:nowrap}
+.read .kind{grid-column:1/-1;text-align:right;font-weight:700;font-size:15px;margin-top:2px;max-width:32ch;justify-self:end}
+.stage{position:relative;flex:1;min-height:460px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.panel{padding:20px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;gap:18px}
+.back{color:var(--mut);font-size:14px;text-decoration:none}.back:hover{color:var(--ink);text-decoration:underline}
+h2{font-size:17px;margin:0 0 8px}
+.row,.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer;touch-action:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+button.big{min-height:60px;font-size:18px;font-weight:700}
+button.on{filter:brightness(1.2);box-shadow:inset 0 3px 8px rgba(0,0,0,.35)}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.sl label{font-weight:700}
+.sl output{font-variant-numeric:tabular-nums;color:var(--mut)}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--red);height:32px}
+.hint{color:var(--mut);font-size:14px;margin:6px 0 0}
+label.tg{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+label.tg input{width:22px;height:22px;accent-color:var(--red)}
+.note{background:var(--card);border-radius:12px;padding:10px 14px;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-size:13px;color:var(--mut)}
+@media(min-width:761px){.scene{position:sticky;top:0;height:100vh}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.hud{flex-wrap:wrap}.read b{white-space:normal}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="scene" id="scene" aria-label="Krachtenbalans">
+    <div class="hud">
+      <div class="box place"><h1 id="title"></h1><p id="sub"></p></div>
+      <div class="box read" id="read" aria-live="polite"></div>
+    </div>
+    <div class="stage"><svg id="svg" viewBox="0 0 720 600" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Krachten op een bewegend voorwerp"></svg></div>
+  </section>
+
+  <section class="panel">
+    <a class="back" href="../index.html">← Alle applets</a>
+    <div>
+      <h2>Welke situatie?</h2>
+      <div class="row"><button data-mode="fiets" aria-pressed="true">De fietser</button><button data-mode="para" aria-pressed="false">De parachutist</button></div>
+    </div>
+    <div id="pf">
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="sl"><label for="sa">Aandrijfkracht F<sub>a</sub> (hoe hard trapt de fietser?)</label><output id="oa"></output><input type="range" id="sa" min="0" max="120" step="5" value="60"></div>
+        <button class="big" id="brake" style="background:#c2187a;border-color:#c2187a;color:#fff">Remmen (ingedrukt houden)</button>
+        <p class="hint" style="margin:0">De wrijvingskracht F<sub>w</sub> (lucht en weg) wordt groter naarmate de fietser sneller rijdt. Massa fietser + fiets: 80 kg.</p>
+      </div>
+    </div>
+    <div id="pp" hidden>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <button class="big primary" id="chute">Parachute openen</button>
+        <p class="hint" style="margin:0">Zwaartekracht F<sub>z</sub> = 800 N. De luchtweerstand F<sub>l</sub> wordt groter naarmate de parachutist sneller valt, en veel groter als de parachute open is.</p>
+      </div>
+    </div>
+    <div class="row"><button class="primary" id="go">▶ Start</button><button id="reset">Opnieuw</button></div>
+    <div class="row">
+      <label class="tg"><input type="checkbox" id="tFr" checked> Resulterende kracht tonen</label>
+      <label class="tg"><input type="checkbox" id="tBal" checked> Krachtenbalans in één punt tonen</label>
+      <label class="tg"><input type="checkbox" id="tFast"> 5× sneller afspelen</label>
+    </div>
+    <div>
+      <h2>Wat gebeurt er met de snelheid?</h2>
+      <table><thead><tr><th>Krachten</th><th>Resulterende kracht</th><th>Beweging</th></tr></thead><tbody id="tb"></tbody></table>
+    </div>
+    <div class="note" id="note"></div>
+  </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=(x,n=1)=>(Math.abs(x)<5e-10?0:x).toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
+const G=9.81;
+let mode="fiets",run=false,t=0,v=0,x=0,hist=[],brk=false,open=0,opened=false,landed=false;
+// fietser
+const MF=80,FROL=8,KF=.5,FREM=200;
+// parachutist (Fz = 800 N)
+const MP=800/G,K1=.26,K2=28,H0=1500;
+const Fa=()=>+$("sa").value;
+function forces(){
+  if(mode=="fiets"){const fw=v>1e-3?FROL+KF*v*v:Math.min(FROL,Fa()),fb=brk&&v>1e-3?FREM:0,fa=brk?0:Fa();return {fa,fw:fw+fb,fr:fa-fw-fb}}
+  const k=K1+(K2-K1)*open,fl=k*v*v;return {fz:800,fl,fr:800-fl}}
+function reset(){run=false;t=0;x=0;hist=[];brk=false;open=0;opened=false;landed=false;v=mode=="fiets"?0:0;if(mode=="para")x=H0;hist.push([0,v]);$("go").textContent="▶ Start";$("go").disabled=false;$("chute").disabled=false;$("chute").textContent="Parachute openen"}
+function step(dt){for(let i=0;i<20;i++){const h=dt/20;
+  if(mode=="fiets"){const f=forces();v+=f.fr/MF*h;if(v<0)v=0;x+=v*h}
+  else{if(opened)open=Math.min(1,open+h/3);const f=forces();v+=f.fr/MP*h;x-=v*h;if(x<=0){x=0;landed=true;run=false;$("go").textContent="▶ Start";$("go").disabled=true;break}}
+  t+=h}
+  if(!hist.length||t-hist[hist.length-1][0]>=.1)hist.push([t,v]);if(hist.length>3000)hist.shift()}
+function status(f){const fr=f.fr,eps=mode=="fiets"?1.5:5;
+  if(mode=="fiets"&&v<.01&&f.fa<=FROL)return ["#5d636b","De fietser staat stil"];
+  if(landed)return ["#5d636b","De parachutist is geland"];
+  if(Math.abs(fr)<eps)return ["#1a8a4f","F<sub>r</sub> = 0: de krachten zijn in evenwicht, de snelheid blijft constant (ERB)"];
+  return fr>0?["#e4002b","F<sub>r</sub> heeft de zin van v: de snelheid neemt toe"]:["#c2187a","F<sub>r</sub> is tegengesteld aan v: de snelheid neemt af"]}
+function arrow(x1,y1,x2,y2,c,w=5){const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy);if(L<3)return "";const ux=dx/L,uy=dy/L,h=Math.min(14,L*.5),bx=x2-ux*h,by=y2-uy*h;
+  return `<line x1="${x1}" y1="${y1}" x2="${bx}" y2="${by}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/><path d="M${x2} ${y2} L${bx-uy*h*.55} ${by+ux*h*.55} L${bx+uy*h*.55} ${by-ux*h*.55}Z" fill="${c}"/>`}
+const lab=(x,y,c,sub,val,anc="start")=>`<g transform="translate(${x} ${y})"><text text-anchor="${anc}" font-size="17" font-weight="700" font-style="italic" fill="${c}">F<tspan font-size="11" dy="4" font-style="normal">${sub}</tspan><tspan dy="-4" font-size="13" font-style="normal" font-weight="400"> ${val}</tspan></text></g>`;
+function graph(x0,y0,w,h,vmax,tmax,unit){
+  const X=tt=>x0+40+tt/tmax*(w-50),Y=vv=>y0+h-vv/vmax*h;
+  let o=`<rect x="${x0}" y="${y0-24}" width="${w}" height="${h+52}" rx="8" fill="#fff" stroke="#dde1e6"/><text x="${x0+8}" y="${y0-8}" font-size="13" font-weight="700">v <tspan font-weight="400" fill="#5d636b">(${unit})</tspan></text>`;
+  const st=vmax>40?10:vmax>15?5:2;for(let vv=0;vv<=vmax+1e-9;vv+=st)o+=`<line x1="${x0+40}" x2="${x0+w-10}" y1="${Y(vv)}" y2="${Y(vv)}" stroke="${vv?"#eef1f4":"#15171a"}"/><text x="${x0+35}" y="${Y(vv)+4}" text-anchor="end" font-size="10" fill="#5d636b">${vv}</text>`;
+  const ts=tmax>60?20:tmax>25?10:5;for(let tt=0;tt<=tmax+1e-9;tt+=ts)o+=`<text x="${X(tt)}" y="${y0+h+13}" text-anchor="middle" font-size="10" fill="#5d636b">${tt}</text>`;
+  o+=`<text x="${x0+w-10}" y="${y0+h+25}" text-anchor="end" font-size="10" fill="#5d636b">t (s)</text><line x1="${x0+40}" x2="${x0+40}" y1="${y0}" y2="${y0+h}" stroke="#15171a"/>`;
+  if(hist.length>1)o+=`<polyline points="${hist.map(p=>`${X(p[0])},${Y(Math.min(vmax,p[1]*(mode=="fiets"?3.6:1)))}`).join(" ")}" fill="none" stroke="#1f6fd1" stroke-width="2.6"/>`;
+  return o}
+function draw(){
+  const f=forces(),st=status(f);let o="";$("scene").style.background=mode=="para"?"#d7ecf8":"";
+  if(mode=="fiets"){
+    // weg die voorbij schuift
+    o+=`<rect x="0" y="330" width="720" height="300" fill="#9fb08a"/><rect x="0" y="330" width="720" height="40" fill="#6d7378"/>`;
+    for(let k=-1;k<14;k++){const px=((k*60-x*30)%780+780)%780-60;o+=`<rect x="${px}" y="348" width="30" height="4" fill="#fff"/>`}
+    for(let k=-1;k<5;k++){const px=((k*200-x*12)%1000+1000)%1000-100;o+=`<rect x="${px-4}" y="260" width="8" height="70" fill="#7a5a3a"/><circle cx="${px}" cy="250" r="26" fill="#2f7d3a"/>`}
+    // fietser (vast in beeld)
+    const cx=300,cy=290,rot=x*30/(2*Math.PI*22)*360;
+    o+=`<g transform="translate(${cx} ${cy})">${[-38,38].map(w=>`<g transform="translate(${w} 18)"><circle r="22" fill="none" stroke="#2c3036" stroke-width="4"/><g transform="rotate(${rot})"><line x1="-22" x2="22" stroke="#8a96a6"/><line y1="-22" y2="22" stroke="#8a96a6"/></g></g>`).join("")}
+      <path d="M-38 18 L-8 -12 L30 -12 L38 18 M-8 -12 L0 18 L-38 18" fill="none" stroke="#e4002b" stroke-width="4"/><line x1="30" y1="-12" x2="34" y2="-26" stroke="#2c3036" stroke-width="3"/>
+      <circle cx="4" cy="-62" r="9" fill="#f0c9a0"/><path d="M0 -52 L-6 -18 M-2 -48 L30 -28" stroke="#1f6fd1" stroke-width="8" stroke-linecap="round"/><path d="M-6 -18 L4 6 M-6 -18 L-12 4" stroke="#2c3036" stroke-width="5" stroke-linecap="round"/></g>`;
+    // krachten op de fietser, vanuit het zwaartepunt
+    const zx=cx,zy=cy-22,S=1.6;
+    o+=`<circle cx="${zx}" cy="${zy}" r="4.5" fill="#15171a"/>`;
+    o+=arrow(zx,zy,zx+f.fa*S,zy,"#1a8a4f")+(f.fa>0?lab(zx+f.fa*S+6,zy+6,"#1a8a4f","a",`${fmt(f.fa,0)} N`):"");
+    o+=arrow(zx,zy,zx-f.fw*S,zy,"#d17a00")+(f.fw>0.5?lab(zx-f.fw*S-6,zy+6,"#d17a00","w",`${fmt(f.fw,0)} N`,"end"):"");
+    o+=arrow(zx,zy,zx,zy+80,"#6d3fc2",4)+lab(zx+6,zy+96,"#6d3fc2","z","785 N")+arrow(zx,zy,zx,zy-80,"#1f8f8a",4)+lab(zx+8,zy-70,"#1f8f8a","N","785 N");
+    o+=`<text x="20" y="200" font-size="12" fill="#5d636b">horizontale krachten: 10 N ≙ 16 px</text><text x="20" y="216" font-size="12" fill="#5d636b">verticale krachten niet op schaal</text>`;
+    if($("tFr").checked&&Math.abs(f.fr)>.5)o+=arrow(zx,zy-112,zx+f.fr*S,zy-112,"#e4002b")+lab(zx+f.fr*S+(f.fr>0?6:-6),zy-106,"#e4002b","r",`${fmt(f.fr,0)} N`,f.fr>0?"start":"end");
+    if($("tBal").checked){const bx=600,by=440;o+=`<rect x="510" y="380" width="180" height="120" rx="10" fill="#fff" stroke="#dde1e6"/><text x="520" y="398" font-size="12" font-weight="700">horizontale krachten</text>`;
+      o+=arrow(bx,by,bx+f.fa*.6,by,"#1a8a4f",4)+arrow(bx,by+20,bx-f.fw*.6,by+20,"#d17a00",4)+(Math.abs(f.fr)>.5?arrow(bx,by+44,bx+f.fr*.6,by+44,"#e4002b",4):`<text x="${bx}" y="${by+48}" text-anchor="middle" font-size="13" font-weight="700" fill="#1a8a4f">F<tspan font-size="9" dy="3">r</tspan><tspan dy="-3"> = 0</tspan></text>`)+`<circle cx="${bx}" cy="${by}" r="3" fill="#15171a"/>`}
+    o+=graph(30,420,450,120,60,Math.max(30,t),"km/h");
+  }else{
+    // lucht schuift omhoog
+    o+=`<rect x="0" y="0" width="720" height="600" fill="#d7ecf8"/>`;
+    for(let k=0;k<7;k++){const py=((k*130+(H0-x)*4)%910+910)%910-150,px=(k*233)%640+30;o+=`<g opacity=".9" transform="translate(${px} ${py})"><ellipse rx="60" ry="20" fill="#fff"/><ellipse cx="30" cy="-12" rx="36" ry="18" fill="#fff"/></g>`}
+    const gy=260+x*4;if(gy<640)o+=`<rect x="0" y="${gy}" width="720" height="400" fill="#9fb08a"/>`;
+    const cx=230,cy=Math.min(250,gy-40);
+    if(open>0){const s=open;o+=`<path d="M${cx-90*s} ${cy-110} Q ${cx} ${cy-110-80*s} ${cx+90*s} ${cy-110} Z" fill="#e4002b" stroke="#8a0019" stroke-width="2"/><line x1="${cx-90*s}" y1="${cy-110}" x2="${cx-6}" y2="${cy-34}" stroke="#555"/><line x1="${cx+90*s}" y1="${cy-110}" x2="${cx+6}" y2="${cy-34}" stroke="#555"/>`}
+    o+=`<g transform="translate(${cx} ${cy})"><circle cy="-40" r="9" fill="#f0c9a0"/><rect x="-9" y="-31" width="18" height="30" rx="5" fill="#1f6fd1"/><path d="M-9 -26 L-24 -40 M9 -26 L24 -40" stroke="#1f6fd1" stroke-width="6" stroke-linecap="round"/><path d="M-5 -2 L-10 24 M5 -2 L10 24" stroke="#2c3036" stroke-width="6" stroke-linecap="round"/></g>`;
+    const zx=cx,zy=cy-16,S=.12,cap=230;const L=val=>Math.min(cap,val*S);
+    o+=`<circle cx="${zx}" cy="${zy}" r="4.5" fill="#15171a"/>`;
+    o+=arrow(zx+16,zy,zx+16,zy+L(800),"#6d3fc2")+lab(zx+24,zy+L(800)-4,"#6d3fc2","z","800 N");
+    if(f.fl>5)o+=arrow(zx-16,zy,zx-16,zy-L(f.fl),"#d17a00")+lab(zx-24,zy-L(f.fl)+14,"#d17a00","l",`${fmt(f.fl,0)} N`,"end");
+    if($("tFr").checked&&Math.abs(f.fr)>5&&!landed){const len=Math.max(-cap,Math.min(cap,f.fr*S));o+=arrow(zx+70,zy,zx+70,zy+len,"#e4002b")+lab(zx+80,zy+len/2,"#e4002b","r",`${fmt(Math.abs(f.fr),0)} N ${f.fr>0?"↓":"↑"}`)}
+    o+=`<text x="20" y="590" font-size="12" fill="#5d636b">schaal: 100 N ≙ 12 px${f.fl*S>cap?" (pijl ingekort)":""}</text>`;
+    o+=graph(400,330,300,140,60,Math.max(30,t),"m/s");
+    o+=`<rect x="400" y="200" width="300" height="80" rx="8" fill="#fff" stroke="#dde1e6"/><text x="412" y="226" font-size="13" fill="#5d636b">hoogte</text><text x="412" y="258" font-size="26" font-weight="700">${fmt(x,0)} m</text><rect x="560" y="214" width="20" height="56" fill="#eef1f4"/><rect x="560" y="${214+56*(1-x/H0)}" width="20" height="${56*x/H0}" fill="#1f6fd1"/>`;
+  }
+  $("svg").innerHTML=o;
+  const r=mode=="fiets"?`<small>snelheid</small><b>v = ${fmt(v,1)} m/s = ${fmt(v*3.6,1)} km/h</b><small>aandrijfkracht</small><b style="color:#1a8a4f">F<sub>a</sub> = ${fmt(f.fa,0)} N</b><small>wrijvingskracht</small><b style="color:#d17a00">F<sub>w</sub> = ${fmt(f.fw,0)} N</b>`
+    :`<small>snelheid</small><b>v = ${fmt(v,1)} m/s = ${fmt(v*3.6,0)} km/h</b><small>zwaartekracht</small><b style="color:#6d3fc2">F<sub>z</sub> = 800 N</b><small>luchtweerstand</small><b style="color:#d17a00">F<sub>l</sub> = ${fmt(f.fl,0)} N</b>`;
+  $("read").innerHTML=r+`<small>resulterende kracht</small><b style="color:#e4002b">F<sub>r</sub> = ${fmt(Math.abs(f.fr),0)} N</b><span class="kind" style="color:${st[0]}">${st[1]}</span>`;
+  $("oa").textContent=Fa()+" N";
+  document.querySelectorAll("#tb tr").forEach(tr=>tr.style.background="");
+  const ri=Math.abs(f.fr)<(mode=="fiets"?1.5:5)?1:f.fr>0?0:2;if(run||t>0){const tr=document.querySelectorAll("#tb tr")[ri];if(tr)tr.style.background="#fff3b0"}
+}
+function table(){const a=mode=="fiets"?["F<sub>a</sub> &gt; F<sub>w</sub>","F<sub>a</sub> = F<sub>w</sub>","F<sub>a</sub> &lt; F<sub>w</sub>"]:["F<sub>z</sub> &gt; F<sub>l</sub>","F<sub>z</sub> = F<sub>l</sub>","F<sub>z</sub> &lt; F<sub>l</sub>"];
+  const who=mode=="fiets"?"de fietser":"de parachutist";
+  $("tb").innerHTML=`<tr><td>${a[0]}</td><td>in de zin van v</td><td>${who} versnelt</td></tr><tr><td>${a[1]}</td><td>F<sub>r</sub> = 0</td><td>ERB: de snelheid blijft constant</td></tr><tr><td>${a[2]}</td><td>tegengesteld aan v</td><td>${who} vertraagt</td></tr>`;
+  $("note").innerHTML=mode=="fiets"?"<b>Besluit:</b> bij een eenparig rechtlijnige beweging zijn de krachten in evenwicht. Er is geen kracht nodig om een voorwerp in beweging te houden, wel om de wrijving te compenseren. Trap harder: de fietser versnelt, maar de wrijving groeit mee tot er opnieuw evenwicht is, bij een hogere snelheid."
+   :"<b>Besluit:</b> de luchtweerstand groeit met de snelheid, tot ze even groot is als de zwaartekracht. Dan is F<sub>r</sub> = 0 en valt de parachutist met een constante <b>eindsnelheid</b>. Met de parachute open is de luchtweerstand plots groter dan F<sub>z</sub>: de parachutist vertraagt tot een nieuwe, veel kleinere eindsnelheid (ongeveer 5 m/s)."}
+let last=0;function loop(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(run)step(dt*($("tFast").checked?5:1));draw();requestAnimationFrame(loop)}
+function setMode(m){mode=m;document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode==m));$("pf").hidden=m!="fiets";$("pp").hidden=m!="para";
+  $("title").textContent=m=="fiets"?"De fietser":"De parachutist";$("sub").textContent=m=="fiets"?"Kies de aandrijfkracht en klik op Start.":"Klik op Start om te springen, en open later de parachute.";table();reset()}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(b)setMode(b.dataset.mode)});
+$("go").onclick=()=>{run=!run;$("go").textContent=run?"❚❚ Pauze":"▶ Verder"};$("reset").onclick=reset;
+$("chute").onclick=()=>{if(landed)return;opened=true;$("chute").disabled=true;$("chute").textContent="Parachute is open";if(!run){run=true;$("go").textContent="❚❚ Pauze"}};
+const bb=$("brake");bb.addEventListener("pointerdown",e=>{e.preventDefault();brk=true;bb.classList.add("on");bb.setPointerCapture(e.pointerId)});
+["pointerup","pointercancel","lostpointercapture"].forEach(ev=>bb.addEventListener(ev,()=>{brk=false;bb.classList.remove("on")}));
+setMode("fiets");requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

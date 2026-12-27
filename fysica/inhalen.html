@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inhalen en kruisen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: helder klaslabo, groot leesbaar op een beamer
+IDEA: twee fietsers op dezelfde rechte weg; hun x(t)-grafieken groeien mee, het inhaal- of kruispunt licht op
+LAYOUT: weg en grafiek links, bediening rechts; onder 760px gestapeld
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eef0f2);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dde1e6,#2d3238);--card:light-dark(#f4f6f8,#1b1e22);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);min-height:100vh}
+.scene{display:flex;flex-direction:column;background:linear-gradient(#eef3f6,#e3e9ee);min-height:620px}
+.hud{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 0}
+.box{background:rgba(255,255,255,.96);color:#15171a;border-radius:12px;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.place h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1}
+.place p{margin:4px 0 0;font-size:15px;max-width:30ch}
+.read{display:grid;grid-template-columns:auto auto;gap:0 12px;font-variant-numeric:tabular-nums;align-items:baseline}
+.read small{font-size:13px;color:#5d636b;text-align:right}
+.read b{font-size:clamp(15px,1.9vw,20px);white-space:nowrap}
+.read .kind{grid-column:1/-1;text-align:right;font-weight:700;font-size:15px;margin-top:2px;max-width:32ch;justify-self:end;color:#1a8a4f}
+.stage{position:relative;flex:1;min-height:460px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.panel{padding:20px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;gap:18px}
+.back{color:var(--mut);font-size:14px;text-decoration:none}.back:hover{color:var(--ink);text-decoration:underline}
+h2{font-size:17px;margin:0 0 8px}
+.row,.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.persons{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pcard{border:2px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.pcard h3{margin:0;font-size:17px}
+.pcard input[type=text]{font:inherit;font-weight:700;border:1px solid var(--line);border-radius:8px;padding:2px 8px;width:100%;background:var(--bg);color:var(--ink)}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;align-items:center}
+.sl label{font-weight:700;font-size:14px}
+.sl output{font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--red);height:30px}
+label.tg{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+label.tg input{width:22px;height:22px;accent-color:var(--red)}
+.calc{background:var(--card);border-radius:12px;padding:12px 14px;font-size:16px;font-variant-numeric:tabular-nums;line-height:1.7}
+.calc b{font-size:15px}
+@media(min-width:761px){.scene{position:sticky;top:0;height:100vh}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.hud{flex-wrap:wrap}.read b{white-space:normal}}
+@media(max-width:480px){.persons{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="scene" aria-label="Weg met twee fietsers en x(t)-grafiek">
+    <div class="hud">
+      <div class="box place"><h1>Inhalen en kruisen</h1><p id="sub">Kies een situatie en klik op Start.</p></div>
+      <div class="box read" id="read" aria-live="polite"></div>
+    </div>
+    <div class="stage"><svg id="svg" viewBox="0 0 720 600" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Weg en x(t)-grafiek"></svg></div>
+  </section>
+
+  <section class="panel">
+    <a class="back" href="../index.html">← Alle applets</a>
+    <div>
+      <h2>Situatie</h2>
+      <div class="chips" id="presets"></div>
+    </div>
+    <div class="persons">
+      <div class="pcard" style="border-color:#1f6fd1"><h3 style="color:#1f6fd1"><input type="text" id="nA" aria-label="Naam van persoon A"></h3>
+        <div class="sl"><label for="xA">vertrekplaats x₀</label><output id="oxA"></output><input type="range" id="xA" min="0" max="20" step="0.5"></div>
+        <div class="sl"><label for="vA">snelheid v</label><output id="ovA"></output><input type="range" id="vA" min="-30" max="30" step="1"></div>
+        <div class="sl"><label for="tA">vertrek</label><output id="otA"></output><input type="range" id="tA" min="0" max="30" step="5"></div>
+      </div>
+      <div class="pcard" style="border-color:#e4002b"><h3 style="color:#e4002b"><input type="text" id="nB" aria-label="Naam van persoon B"></h3>
+        <div class="sl"><label for="xB">vertrekplaats x₀</label><output id="oxB"></output><input type="range" id="xB" min="0" max="20" step="0.5"></div>
+        <div class="sl"><label for="vB">snelheid v</label><output id="ovB"></output><input type="range" id="vB" min="-30" max="30" step="1"></div>
+        <div class="sl"><label for="tB">vertrek</label><output id="otB"></output><input type="range" id="tB" min="0" max="30" step="5"></div>
+      </div>
+    </div>
+    <p style="color:var(--mut);font-size:14px;margin:-8px 0 0">Positieve zin naar rechts: een negatieve snelheid betekent naar links rijden.</p>
+    <div class="row"><button class="primary" id="go">▶ Start</button><button id="reset">Opnieuw</button>
+      <label class="tg"><input type="checkbox" id="tPred"> Voorspel eerst: verberg het antwoord tot de rit gedaan is</label></div>
+    <label class="tg"><input type="checkbox" id="tCalc"> Berekening tonen</label>
+    <div class="calc" id="calc" hidden></div>
+  </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=(x,n=2)=>(Math.abs(x)<5e-10?0:x).toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
+const TMAX=60,XMAX=20,START_H=8; // minuten, km; de klok start om 8h00
+const PRESETS=[
+ {n:"Fien en Stan (inhalen)",A:["Fien",0,15,0],B:["Stan",0,25,10]},
+ {n:"Amir en Noor (kruisen)",A:["Amir",0,18,0],B:["Noor",15,-12,0]},
+ {n:"Zelf instellen",A:null,B:null}];
+let pi=0,run=false,t=0;
+$("presets").innerHTML=PRESETS.map((p,i)=>`<button data-p="${i}" aria-pressed="${i==pi}">${p.n}</button>`).join("");
+const P=k=>({n:$("n"+k).value||k,x0:+$("x"+k).value,v:+$("v"+k).value,t0:+$("t"+k).value});
+const xAt=(p,tt)=>tt<=p.t0?p.x0:p.x0+p.v*(tt-p.t0)/60;
+const clock=m=>{const tot=START_H*60+Math.round(m*10)/10,h=Math.floor(tot/60),mi=tot-h*60;return `${h}h${String(Math.floor(mi)).padStart(2,"0")}${Math.abs(mi-Math.round(mi))>.04?","+Math.round((mi-Math.floor(mi))*10):""}`};
+function meet(){const A=P("A"),B=P("B");let prev=xAt(A,0)-xAt(B,0);if(Math.abs(prev)<1e-9)prev=0; // samen vertrekken telt niet als ontmoeting
+  for(let i=1;i<=6000;i++){const tt=i*TMAX/6000,d=xAt(A,tt)-xAt(B,tt);if(prev==0){prev=Math.abs(d)<1e-9?0:d;continue}
+    if(Math.abs(d)<1e-12||Math.sign(d)!=Math.sign(prev)){
+      // exacte oplossing op het stuk waar beide rijden
+      const t1=tt-TMAX/6000,f=prev/(prev-d),tm=t1+f*TMAX/6000;return {t:tm,x:xAt(A,tm)}}prev=d}return null}
+function load(i){pi=i;document.querySelectorAll("[data-p]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.p==i));const p=PRESETS[i];
+  if(p.A)for(const [k,q] of [["A",p.A],["B",p.B]]){$("n"+k).value=q[0];$("x"+k).value=q[1];$("v"+k).value=q[2];$("t"+k).value=q[3]}reset()}
+function reset(){run=false;t=0;$("go").textContent="▶ Start";$("go").disabled=false}
+function bike(x,y,c,dir){return `<g transform="translate(${x} ${y}) scale(${dir<0?-1:1} 1)"><circle cx="-12" cy="0" r="9" fill="none" stroke="#2c3036" stroke-width="3"/><circle cx="12" cy="0" r="9" fill="none" stroke="#2c3036" stroke-width="3"/><path d="M-12 0 L-2 -12 L10 -12 L12 0 M-2 -12 L0 0 L-12 0" fill="none" stroke="${c}" stroke-width="3"/><circle cx="0" cy="-34" r="6" fill="#f0c9a0"/><path d="M-1 -28 L-4 -14 L8 -16" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"/></g>`}
+function draw(){
+  const A=P("A"),B=P("B"),M=meet(),done=t>=TMAX-1e-9,reveal=!$("tPred").checked||done,showM=M&&reveal&&t>=M.t;
+  let o="";
+  // weg
+  const RX0=50,RX1=690,RX=x=>RX0+x/XMAX*(RX1-RX0);
+  o+=`<rect x="0" y="120" width="720" height="70" fill="#9fb08a"/><rect x="${RX0-20}" y="150" width="${RX1-RX0+40}" height="26" fill="#6d7378"/>`;
+  for(let k=0;k<=XMAX;k++){const x=RX(k);o+=`<line x1="${x}" x2="${x}" y1="176" y2="${k%5?182:188}" stroke="#15171a"/>${k%5==0?`<text x="${x}" y="202" text-anchor="middle" font-size="12">${k}</text>`:""}`}
+  o+=`<text x="${RX1+12}" y="202" font-size="12">km</text>`;
+  if(pi==1)o+=`<text x="${RX(0)}" y="140" text-anchor="middle" font-size="12" font-weight="700">dorp A</text><text x="${RX(15)}" y="140" text-anchor="middle" font-size="12" font-weight="700">dorp B</text>`;
+  if(showM)o+=`<line x1="${RX(M.x)}" x2="${RX(M.x)}" y1="146" y2="180" stroke="#1a8a4f" stroke-width="3" stroke-dasharray="4 3"/>`;
+  o+=bike(RX(Math.max(-1,Math.min(XMAX+1,xAt(A,t)))),158,"#1f6fd1",A.v)+bike(RX(Math.max(-1,Math.min(XMAX+1,xAt(B,t)))),168,"#e4002b",B.v);
+  // grafiek
+  const GX0=90,GX1=690,GY0=250,GY1=550,X=tt=>GX0+tt/TMAX*(GX1-GX0),Y=x=>GY1-x/XMAX*(GY1-GY0);
+  o+=`<rect x="20" y="226" width="690" height="366" rx="10" fill="#fff" stroke="#dde1e6"/>`;
+  for(let x=0;x<=XMAX;x+=2)o+=`<line x1="${GX0}" x2="${GX1}" y1="${Y(x)}" y2="${Y(x)}" stroke="#eef1f4"/><text x="${GX0-8}" y="${Y(x)+4}" text-anchor="end" font-size="11" fill="#5d636b">${x}</text>`;
+  for(let tt=0;tt<=TMAX;tt+=5)o+=`<line x1="${X(tt)}" x2="${X(tt)}" y1="${GY0}" y2="${GY1}" stroke="#eef1f4"/><text x="${X(tt)}" y="${GY1+16}" text-anchor="middle" font-size="11" fill="#5d636b">${tt}</text>`;
+  o+=`<line x1="${GX0}" x2="${GX0}" y1="${GY0-6}" y2="${GY1}" stroke="#15171a" stroke-width="1.4"/><line x1="${GX0}" x2="${GX1+6}" y1="${GY1}" y2="${GY1}" stroke="#15171a" stroke-width="1.4"/>`;
+  o+=`<text x="36" y="${GY0-8}" font-size="13" font-weight="700">x (km)</text><text x="${GX1}" y="${GY1+34}" text-anchor="end" font-size="13" font-weight="700">t (min na 8h00)</text>`;
+  o+=`<defs><clipPath id="gc"><rect x="${GX0}" y="${GY0}" width="${GX1-GX0}" height="${GY1-GY0}"/></clipPath></defs><g clip-path="url(#gc)">`;
+  for(const [p,c] of [[A,"#1f6fd1"],[B,"#e4002b"]]){const pts=[];for(let i=0;i<=120;i++){const tt=i*TMAX/120;if(tt>t+1e-9)break;pts.push(`${X(tt)},${Y(xAt(p,tt))}`)}pts.push(`${X(t)},${Y(xAt(p,t))}`);o+=`<polyline points="${pts.join(" ")}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round"/>`}
+  o+=`</g>`;
+  for(const [p,c] of [[A,"#1f6fd1"],[B,"#e4002b"]]){const x=xAt(p,t);if(x>=0&&x<=XMAX)o+=`<circle cx="${X(t)}" cy="${Y(x)}" r="5" fill="${c}"/>`}
+  o+=`<g font-size="14" font-weight="700"><text x="${GX0+12}" y="${GY0+18}" fill="#1f6fd1">— ${A.n}</text><text x="${GX0+12}" y="${GY0+38}" fill="#e4002b">— ${B.n}</text></g>`;
+  if(showM){const mx=X(M.t),my=Y(M.x);o+=`<line x1="${mx}" x2="${mx}" y1="${my}" y2="${GY1}" stroke="#1a8a4f" stroke-width="2" stroke-dasharray="6 4"/><line x1="${GX0}" x2="${mx}" y1="${my}" y2="${my}" stroke="#1a8a4f" stroke-width="2" stroke-dasharray="6 4"/><circle cx="${mx}" cy="${my}" r="9" fill="none" stroke="#1a8a4f" stroke-width="3"/>`}
+  $("svg").innerHTML=o;
+  const same=Math.sign(A.v)==Math.sign(B.v)||A.v==0||B.v==0;
+  let r=`<small>tijdstip</small><b>${clock(Math.floor(t+1e-6))}</b><small>${A.n}</small><b style="color:#1f6fd1">x = ${fmt(xAt(A,t),2)} km</b><small>${B.n}</small><b style="color:#e4002b">x = ${fmt(xAt(B,t),2)} km</b>`;
+  if(showM)r+=`<span class="kind">${same?`${xAt(A,0)<=xAt(B,0)==(A.v>B.v)?A.n:B.n} haalt ${xAt(A,0)<=xAt(B,0)==(A.v>B.v)?B.n:A.n} in`:`${A.n} en ${B.n} kruisen elkaar`} om ${clock(M.t)} (na ${fmt(M.t,1)} min), op ${fmt(M.x,2)} km</span>`;
+  else if(!M&&done)r+=`<span class="kind" style="color:#5d636b">Binnen het uur ontmoeten ze elkaar niet.</span>`;
+  $("read").innerHTML=r;
+  for(const k of ["A","B"]){$("ox"+k).textContent=fmt(+$("x"+k).value,1)+" km";$("ov"+k).textContent=$("v"+k).value+" km/h";$("ot"+k).textContent=clock(+$("t"+k).value)}
+  // berekening
+  if($("tCalc").checked){const c=$("calc");c.hidden=false;
+    if(!reveal){c.innerHTML="Het antwoord verschijnt als de rit gedaan is.";return}
+    const term=p=>`${fmt(p.x0,1)} + ${p.v<0?"(":""}${p.v}${p.v<0?")":""} · ${p.t0?`(t − ${p.t0}/60)`:"t"}`,lin=p=>"x = "+term(p);
+    if(!M){c.innerHTML="Ze ontmoeten elkaar niet binnen het uur.";return}
+    const th=M.t/60;
+    c.innerHTML=`<b>Plaatsfuncties (t in h, x in km)</b><br>${A.n}: ${lin(A)}<br>${B.n}: ${lin(B)}<br><b>Ontmoeting: x<sub>${A.n}</sub> = x<sub>${B.n}</sub></b><br>${term(A)} = ${term(B)}<br>⇒ t = ${fmt(th,4)} h = ${fmt(M.t,1)} min → ${clock(M.t)}<br>⇒ x = ${fmt(M.x,2)} km`}else $("calc").hidden=true;
+}
+let last=0;function loop(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(run){t=Math.min(TMAX,t+dt*5);if(t>=TMAX){run=false;$("go").textContent="▶ Start";$("go").disabled=true}}draw();requestAnimationFrame(loop)}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(b)load(+b.dataset.p)});
+document.querySelectorAll(".pcard input").forEach(i=>i.addEventListener("input",()=>{if(pi!=2){pi=2;document.querySelectorAll("[data-p]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.p==2))}reset()}));
+$("go").onclick=()=>{run=!run;$("go").textContent=run?"❚❚ Pauze":"▶ Verder"};$("reset").onclick=reset;
+load(0);requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
