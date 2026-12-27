@@ -9,7 +9,7 @@
 <style>
 /*
 VOICE: helder klaslabo, groot leesbaar op een beamer
-IDEA: een puck op een ijsbaan (bovenaanzicht) die je met een krachtpijl trekt; en de hellingen van Galilei (zijaanzicht)
+IDEA: een stalen kogel die over een tafel rolt en een magneet op vijf plaatsen (bovenaanzicht); en de hellingen van Galilei (zijaanzicht)
 LAYOUT: scène links, bediening rechts; onder 760px gestapeld
 */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eef0f2);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dde1e6,#2d3238);--card:light-dark(#f4f6f8,#1b1e22);--red:#e4002b}
@@ -47,6 +47,8 @@ label.tg input{width:22px;height:22px;accent-color:var(--red)}
 .vec{display:inline-block;position:relative;font-style:italic}
 .vec::before{content:"";position:absolute;left:1px;right:-1px;top:-1px;border-top:1.6px solid currentColor}
 .vec::after{content:"";position:absolute;right:-3px;top:-4.5px;border:3.5px solid transparent;border-left:6px solid currentColor;border-right:0}
+table.obs th,table.obs td{text-align:left;white-space:normal;vertical-align:top}table.obs td button{min-height:34px;font-size:14px;padding:2px 10px}
+.tblwrap{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{padding:6px 8px;border-bottom:1px solid var(--line);font-size:15px}th{font-size:13px;color:var(--mut)}
 .note{background:var(--card);border-radius:12px;padding:10px 14px;font-size:15px}
 @media(min-width:761px){.scene{position:sticky;top:0;height:100vh}}
 @media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.hud{flex-wrap:wrap}.read b{white-space:normal}}
@@ -66,20 +68,26 @@ label.tg input{width:22px;height:22px;accent-color:var(--red)}
     <a class="back" href="../index.html">← Alle applets</a>
     <div>
       <h2>Welke proef?</h2>
-      <div class="row"><button data-mode="ijs" aria-pressed="true">De ijsbaan</button><button data-mode="gal" aria-pressed="false">Gedachte-experiment van Galilei</button></div>
+      <div class="row"><button data-mode="mag" aria-pressed="true">Kogel en magneet</button><button data-mode="gal" aria-pressed="false">Gedachte-experiment van Galilei</button></div>
     </div>
     <div id="pi">
       <div style="display:flex;flex-direction:column;gap:16px">
-        <p class="hint" style="margin:0">Druk op de puck en sleep: zolang je vasthoudt, trekt er een kracht aan de puck (de rode pijl). Laat je los, dan is er geen trekkracht meer.</p>
-        <div><h2>Wrijving van het ijs</h2><div class="chips" id="fric"></div></div>
-        <div class="sl"><label for="sm">Massa van de puck</label><output id="om"></output><input type="range" id="sm" min="0.5" max="5" step="0.5" value="1"></div>
-        <div class="row"><button id="kick">Geef een duwtje naar rechts</button><button id="stopP">Puck stilleggen</button></div>
+        <p class="hint" style="margin:0">Een stalen kogel rolt rustig over een gladde, horizontale tafel (bovenaanzicht). Kies waar je de magneet houdt. De magneet trekt de kogel altijd aan.</p>
+        <div><h2>Plaats van de magneet</h2><div class="chips" id="sits"></div></div>
+        <div class="row"><button class="primary" id="mGo">▶ Kogel laten rollen</button><button id="mReset">Opnieuw</button></div>
+        <label class="tg"><input type="checkbox" id="tPause" checked> Even pauzeren op het moment dat de magneet begint te werken</label>
+        <p class="hint" style="margin:0">Tip: tijdens het rollen kan je ook zelf ergens op de tafel klikken om de magneet daar te leggen.</p>
         <div class="row">
           <label class="tg"><input type="checkbox" id="tV" checked> <span>Snelheidsvector <b style="color:#1a8a4f"><span class="vec">v</span></b> tonen</span></label>
-          <label class="tg"><input type="checkbox" id="tFr" checked> <span>Resulterende kracht <b style="color:#e4002b"><span class="vec">F</span><sub>r</sub></b> tonen</span></label>
+          <label class="tg"><input type="checkbox" id="tFr" checked> <span>Kracht van de magneet <b style="color:#e4002b"><span class="vec">F</span></b> tonen</span></label>
           <label class="tg"><input type="checkbox" id="tTr" checked> Baan tonen (een stip per 0,2 s)</label>
         </div>
-        <div class="note" id="inote"></div>
+        <div>
+          <h2>Waarnemingen</h2>
+          <div class="tblwrap"><table class="obs"><thead><tr><th>Plaats van de magneet</th><th>Zin of richting van de kracht op de kogel</th><th>Wat gebeurt er met de snelheid?</th></tr></thead><tbody id="obs"></tbody></table></div>
+          <div class="row" style="margin-top:8px"><button id="showAll">Alle waarnemingen tonen</button><button id="hideAll">Alles verbergen</button></div>
+        </div>
+        <div class="note"><b>Besluit:</b> is de resulterende kracht op een voorwerp niet nul, dan verandert zijn bewegingstoestand: de grootte, de richting of beide veranderen. Zonder magneet rolt de kogel rechtdoor met een constante snelheid (eerste wet van Newton).</div>
       </div>
     </div>
     <div id="pg" hidden>
@@ -96,57 +104,59 @@ label.tg input{width:22px;height:22px;accent-color:var(--red)}
 {
 const G=9.81,$=id=>document.getElementById(id);
 const fmt=(x,n=1)=>(Math.abs(x)<5e-10?0:x).toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
-let mode="ijs";
+let mode="mag";
 function arrow(x1,y1,x2,y2,c,w=4){const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy);if(L<3)return "";const ux=dx/L,uy=dy/L,h=Math.min(14,L*.45),bx=x2-ux*h,by=y2-uy*h;
   return `<line x1="${x1}" y1="${y1}" x2="${bx}" y2="${by}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/><path d="M${x2} ${y2} L${bx-uy*h*.5} ${by+ux*h*.5} L${bx+uy*h*.5} ${by-ux*h*.5}Z" fill="${c}"/>`}
 const vlab=(x,y,c,sym,sub="")=>`<g transform="translate(${x} ${y})"><line x1="0" x2="11" y1="-17" y2="-17" stroke="${c}" stroke-width="1.6"/><path d="M14 -17 l-6 -3.5 v7z" fill="${c}"/><text font-size="18" font-weight="700" font-style="italic" fill="${c}">${sym}<tspan font-size="11" dy="4" font-style="normal">${sub}</tspan></text></g>`;
-/* ================= ijsbaan ================= */
-const PX=40,RX0=40,RY0=60,RW=640,RH=440; // 40 pixels per meter; ijsbaan van 16 m × 11 m
-const FRIC=[{n:"geen wrijving",mu:0},{n:"weinig wrijving",mu:.02},{n:"veel wrijving",mu:.15}];
-let fi=0,P={x:8,y:5.5,vx:0,vy:0},pull=null,trail=[],tAcc=0,wallHit=0;
-$("fric").innerHTML=FRIC.map((f,i)=>`<button data-f="${i}" aria-pressed="${i==fi}">${f.n}</button>`).join("");
-const mass=()=>+$("sm").value;
-function forces(){ // trekkracht en wrijving in newton
-  let fx=0,fy=0;if(pull){const dx=pull.x-P.x,dy=pull.y-P.y,d=Math.hypot(dx,dy);if(d>.05){const F=Math.min(10,d*2);fx=dx/d*F;fy=dy/d*F}}
-  const sp=Math.hypot(P.vx,P.vy),mu=FRIC[fi].mu;let wx=0,wy=0;if(sp>1e-3&&mu>0){wx=-P.vx/sp*mu*mass()*G;wy=-P.vy/sp*mu*mass()*G}
-  return {fx,fy,wx,wy,rx:fx+wx,ry:fy+wy}}
-function stepIce(dt){
-  const f=forces(),m=mass();let ax=f.rx/m,ay=f.ry/m;
-  const sp=Math.hypot(P.vx,P.vy);
-  // wrijving mag de puck niet laten omkeren
-  if(!pull&&sp>0&&FRIC[fi].mu>0&&sp<FRIC[fi].mu*G*dt){P.vx=0;P.vy=0;ax=0;ay=0}
-  P.vx+=ax*dt;P.vy+=ay*dt;P.x+=P.vx*dt;P.y+=P.vy*dt;
-  const r=.45,W=RW/PX,H=RH/PX;
-  if(P.x<r&&P.vx<0||P.x>W-r&&P.vx>0){P.vx=-P.vx;P.x=Math.max(r,Math.min(W-r,P.x));wallHit=.5}
-  if(P.y<r&&P.vy<0||P.y>H-r&&P.vy>0){P.vy=-P.vy;P.y=Math.max(r,Math.min(H-r,P.y));wallHit=.5}
-  tAcc+=dt;if(tAcc>=.2){tAcc-=.2;if(Math.hypot(P.vx,P.vy)>.02){trail.push([P.x,P.y]);if(trail.length>120)trail.shift()}}
-  wallHit=Math.max(0,wallHit-dt)}
-function status(){const f=forces(),Fr=Math.hypot(f.rx,f.ry),sp=Math.hypot(P.vx,P.vy);
-  if(wallHit>0)return ["#d17a00","De wand oefent een kracht uit: de snelheid verandert van zin"];
-  if(Fr<.01)return ["#1a8a4f",sp<.01?"F<sub>r</sub> = 0: de puck blijft in rust":"F<sub>r</sub> = 0: de puck blijft rechtdoor gaan met een constante snelheid (ERB)"];
-  if(sp<.02)return ["#e4002b","De puck komt in beweging: ze versnelt in de zin van F<sub>r</sub>"];
-  const c=(f.rx*P.vx+f.ry*P.vy)/(Fr*sp);
-  if(c>.97)return ["#e4002b","F<sub>r</sub> heeft dezelfde zin als v: de puck versnelt"];
-  if(c<-.97)return ["#e4002b","F<sub>r</sub> is tegengesteld aan v: de puck vertraagt"];
-  if(Math.abs(c)<.17)return ["#e4002b","F<sub>r</sub> staat loodrecht op v: de puck verandert van richting"];
-  return ["#e4002b","De grootte én de richting van v veranderen"]}
-function drawIce(){
-  const S=v=>({x:RX0+v.x*PX,y:RY0+v.y*PX}),p=S(P);let o="";
-  o+=`<rect x="${RX0-8}" y="${RY0-8}" width="${RW+16}" height="${RH+16}" rx="40" fill="#8a96a6"/><rect x="${RX0}" y="${RY0}" width="${RW}" height="${RH}" rx="34" fill="#eaf6fd"/>`;
-  o+=`<line x1="${RX0+RW/2}" x2="${RX0+RW/2}" y1="${RY0}" y2="${RY0+RH}" stroke="#e4002b" stroke-width="3" opacity=".35"/><circle cx="${RX0+RW/2}" cy="${RY0+RH/2}" r="60" fill="none" stroke="#1f6fd1" stroke-width="2.5" opacity=".35"/>`;
-  for(let m=0;m<=16;m+=2)o+=`<text x="${RX0+m*PX}" y="${RY0+RH+26}" text-anchor="middle" font-size="11" fill="#5d636b">${m}</text>`;
-  o+=`<text x="${RX0+RW+18}" y="${RY0+RH+26}" font-size="11" fill="#5d636b">m</text>`;
-  if($("tTr").checked)o+=trail.map(q=>{const s=S({x:q[0],y:q[1]});return `<circle cx="${s.x}" cy="${s.y}" r="3" fill="#15171a" opacity=".55"/>`}).join("");
-  const f=forces();
-  if(pull){const q=S(pull);o+=`<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="#5d636b" stroke-width="1.5" stroke-dasharray="4 4"/>`;o+=arrow(p.x,p.y,p.x+f.fx*12,p.y+f.fy*12,"#c2187a",4)+vlab(p.x+f.fx*12+8,p.y+f.fy*12-18,"#c2187a","F","trek")}
-  o+=`<circle data-puck cx="${p.x}" cy="${p.y}" r="18" fill="#2c3036" stroke="#15171a" stroke-width="2" style="cursor:grab"/><circle cx="${p.x-5}" cy="${p.y-5}" r="5" fill="#fff" opacity=".25"/>`;
-  if($("tFr").checked&&Math.hypot(f.rx,f.ry)>.01){const ex=p.x+f.rx*12,ey=p.y+f.ry*12;o+=arrow(p.x,p.y,ex,ey,"#e4002b",4.5)+vlab(ex+6,ey+18,"#e4002b","F","r")}
-  if($("tV").checked&&Math.hypot(P.vx,P.vy)>.02){const ex=p.x+P.vx*30,ey=p.y+P.vy*30;o+=arrow(p.x,p.y,ex,ey,"#1a8a4f",4.5)+vlab(ex+6,ey-6,"#1a8a4f","v")}
-  $("svg").innerHTML=o;
-  const st=status(),sp=Math.hypot(P.vx,P.vy),Fr=Math.hypot(f.rx,f.ry);
-  $("read").innerHTML=`<span><small>Snelheid</small><span class="mid" style="color:#1a8a4f">v = ${fmt(sp,2)} m/s</span></span><span><small>Resulterende kracht</small><span class="mid" style="color:#e4002b">F<sub>r</sub> = ${fmt(Fr,2)} N</span></span><span class="st" style="color:${st[0]}">${st[1]}</span>`;
-  $("om").textContent=fmt(mass(),1)+" kg";
-  $("inote").innerHTML=`<b>Eerste wet van Newton:</b> is de resulterende kracht nul, dan blijft een voorwerp in rust, of blijft het rechtdoor bewegen met een constante snelheid. Probeer het zonder wrijving: geef een duwtje en laat los. Met een grotere massa (meer traagheid) verandert de snelheid trager bij dezelfde kracht.`}
+/* ================= kogel en magneet ================= */
+// bovenaanzicht van een tafel van 160 cm × 110 cm; 4 pixels per cm
+const PX=4,RX0=40,RY0=70,TW=160,TH=110,V0=20,K=6000,AMAX=60,START_X=50;
+const SITS=[
+ {n:"vóór de kogel",dx:35,dy:0,F:"dezelfde zin als de snelheid",V:"de grootte neemt toe: de kogel versnelt"},
+ {n:"achter de kogel",dx:-35,dy:0,F:"tegengesteld aan de snelheid",V:"de grootte neemt af: de kogel vertraagt (en kan zelfs terugkeren)"},
+ {n:"naast de kogel",dx:0,dy:-30,F:"loodrecht op de snelheid",V:"de richting verandert: de baan buigt af naar de magneet"},
+ {n:"schuin vóór de kogel",dx:24,dy:-24,F:"schuin, in de zin van de beweging",V:"de grootte neemt toe én de richting verandert"},
+ {n:"schuin achter de kogel",dx:-24,dy:-24,F:"schuin, tegen de zin van de beweging in",V:"de grootte neemt af én de richting verandert"}];
+let si=0,P,M,trail,tAcc,mRun=false,pauseT=0,stuck=false,off=false,shown=new Set();
+$("sits").innerHTML=SITS.map((q,i)=>`<button data-s="${i}" aria-pressed="${i==si}">${i+1} &nbsp;${q.n}</button>`).join("");
+function resetMag(){P={x:10,y:62,vx:V0,vy:0};M=null;trail=[];tAcc=0;mRun=false;pauseT=0;stuck=false;off=false;$("mGo").textContent="▶ Kogel laten rollen"}
+function force(){if(!M||stuck)return {x:0,y:0};const dx=M.x-P.x,dy=M.y-P.y,d=Math.hypot(dx,dy),a=Math.min(AMAX,K/(d*d));return {x:dx/d*a,y:dy/d*a}}
+function stepMag(dt){
+  if(!mRun)return;if(pauseT>0){pauseT-=dt;return}
+  for(let i=0;i<10;i++){const h=dt/10;
+    if(!M&&si>=0&&P.x>=START_X){M={x:P.x+SITS[si].dx,y:P.y+SITS[si].dy};if($("tPause").checked){pauseT=2.5;return}}
+    const f=force();P.vx+=f.x*h;P.vy+=f.y*h;P.x+=P.vx*h;P.y+=P.vy*h;
+    if(M&&Math.hypot(M.x-P.x,M.y-P.y)<6.5){const dx=P.x-M.x,dy=P.y-M.y,d=Math.hypot(dx,dy)||1;P.x=M.x+dx/d*6.5;P.y=M.y+dy/d*6.5;P.vx=P.vy=0;stuck=true;mRun=false;break}
+    if(P.x<0||P.x>TW||P.y<0||P.y>TH){off=true;mRun=false;break}}
+  tAcc+=dt;if(tAcc>=.2){tAcc-=.2;trail.push([P.x,P.y])}
+  if(!mRun)$("mGo").textContent="▶ Kogel laten rollen"}
+function status(){const f=force(),F=Math.hypot(f.x,f.y),sp=Math.hypot(P.vx,P.vy);
+  if(stuck)return ["#5d636b","De kogel kleeft tegen de magneet"];
+  if(off)return ["#5d636b","De kogel rolt van de tafel"];
+  if(!M)return ["#1a8a4f",sp<.01?"De kogel ligt stil":"Geen kracht: de kogel rolt rechtdoor met een constante snelheid (ERB)"];
+  if(sp<.5)return ["#e4002b","De kogel staat even stil en versnelt dan naar de magneet"];
+  const c=(f.x*P.vx+f.y*P.vy)/(F*sp);
+  if(c>.97)return ["#e4002b","F heeft dezelfde zin als v: de kogel versnelt"];
+  if(c<-.97)return ["#e4002b","F is tegengesteld aan v: de kogel vertraagt"];
+  if(Math.abs(c)<.17)return ["#e4002b","F staat loodrecht op v: de richting van de snelheid verandert"];
+  return ["#e4002b",c>0?"F staat schuin vóór v: de kogel versnelt én verandert van richting":"F staat schuin tegen v in: de kogel vertraagt én verandert van richting"]}
+function drawMag(){
+  const S=q=>({x:RX0+q.x*PX,y:RY0+q.y*PX}),p=S(P);let o="";
+  o+=`<rect x="${RX0-10}" y="${RY0-10}" width="${TW*PX+20}" height="${TH*PX+20}" rx="10" fill="#8a6a3a"/><rect data-table x="${RX0}" y="${RY0}" width="${TW*PX}" height="${TH*PX}" rx="4" fill="#f3e6cf"/>`;
+  for(let c=0;c<=TW;c+=20)o+=`<line x1="${RX0+c*PX}" x2="${RX0+c*PX}" y1="${RY0}" y2="${RY0+TH*PX}" stroke="#e2d2b4"/><text x="${RX0+c*PX}" y="${RY0+TH*PX+28}" text-anchor="middle" font-size="11" fill="#5d636b">${c}</text>`;
+  for(let c=0;c<=TH;c+=20)o+=`<line x1="${RX0}" x2="${RX0+TW*PX}" y1="${RY0+c*PX}" y2="${RY0+c*PX}" stroke="#e2d2b4"/>`;
+  o+=`<text x="${RX0+TW*PX+14}" y="${RY0+TH*PX+28}" font-size="11" fill="#5d636b">cm</text><text x="${RX0}" y="${RY0-18}" font-size="13" font-weight="700" fill="#5d636b">bovenaanzicht van de tafel</text>`;
+  if($("tTr").checked)o+=trail.map(q=>{const t=S({x:q[0],y:q[1]});return `<circle cx="${t.x}" cy="${t.y}" r="3" fill="#15171a" opacity=".5"/>`}).join("");
+  if(M){const m=S(M);o+=`<g transform="translate(${m.x} ${m.y})"><rect x="-16" y="-10" width="16" height="20" fill="#e4002b"/><rect x="0" y="-10" width="16" height="20" fill="#1f6fd1"/><text x="-8" y="5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">N</text><text x="8" y="5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">Z</text></g><text x="${m.x}" y="${m.y-18}" text-anchor="middle" font-size="12" font-weight="700" fill="#15171a">magneet</text>`}
+  o+=`<circle cx="${p.x}" cy="${p.y}" r="11" fill="url(#staal)" stroke="#4a525c" stroke-width="1.5"/>`;
+  const f=force(),F=Math.hypot(f.x,f.y);
+  if($("tFr").checked&&F>.01){const L=Math.min(110,24+F*5),ex=p.x+f.x/F*L,ey=p.y+f.y/F*L;o+=arrow(p.x,p.y,ex,ey,"#e4002b",4.5)+vlab(ex+(f.x>=0?6:-22),ey+(f.y>=0?20:-4),"#e4002b","F")}
+  const sp=Math.hypot(P.vx,P.vy);if($("tV").checked&&sp>.3){const ex=p.x+P.vx*3.2,ey=p.y+P.vy*3.2;o+=arrow(p.x,p.y,ex,ey,"#1a8a4f",4.5)+vlab(ex+6,ey-6,"#1a8a4f","v")}
+  if(pauseT>0)o+=`<rect x="${RX0+TW*PX/2-150}" y="${RY0+TH*PX-44}" width="300" height="32" rx="8" fill="#15171a" opacity=".85"/><text x="${RX0+TW*PX/2}" y="${RY0+TH*PX-23}" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">De magneet begint te werken…</text>`;
+  $("svg").innerHTML=`<defs><radialGradient id="staal" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#b8c0c8"/><stop offset="1" stop-color="#5d666f"/></radialGradient></defs>`+o;
+  const st=status();
+  $("read").innerHTML=`<span><small>Snelheid van de kogel</small><span class="mid" style="color:#1a8a4f">v = ${fmt(sp,1)} cm/s</span></span><span class="st" style="color:${st[0]}">${st[1]}</span>`}
+function renderObs(){$("obs").innerHTML=SITS.map((q,i)=>`<tr><td><b>${i+1}</b>&nbsp; ${q.n}</td>${shown.has(i)?`<td>${q.F}</td><td>${q.V}</td>`:`<td colspan="2"><button data-show="${i}">Toon waarneming</button></td>`}</tr>`).join("")}
 /* ================= Galilei ================= */
 const AL=35*Math.PI/180,L1=5.5,FL=1,L3=60,H0=2.4,GS=55; // linkerhelling 35°, vlak stuk 1 m, beginhoogte 2,4 m, 55 px per m
 let B={s:0,v:0},rolling=false,maxH=null,lastV=0,flatDist=0;
@@ -186,22 +196,24 @@ function resetGal(){B={s:s0(),v:0};rolling=false;maxH=null;lastV=0;flatDist=0}
 /* ================= algemeen ================= */
 let last=0;
 function loop(now){const dt=Math.min(.033,(now-last)/1000||0);last=now;
-  if(mode=="ijs"){stepIce(dt);drawIce()}else{stepGal(dt);drawGal()}requestAnimationFrame(loop)}
-function setMode(m){mode=m;document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode==m));$("pi").hidden=m!="ijs";$("pg").hidden=m!="gal";
-  $("title").textContent=m=="ijs"?"De ijsbaan":"Gedachte-experiment van Galilei";
-  $("sub").textContent=m=="ijs"?"Trek aan de puck en kijk hoe de snelheid verandert.":"Hoe ver rolt de bal op de tweede helling?";if(m=="gal")resetGal()}
+  if(mode=="mag"){stepMag(dt);drawMag()}else{stepGal(dt);drawGal()}requestAnimationFrame(loop)}
+function setMode(m){mode=m;document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode==m));$("pi").hidden=m!="mag";$("pg").hidden=m!="gal";
+  $("title").textContent=m=="mag"?"Kogel en magneet":"Gedachte-experiment van Galilei";
+  $("sub").textContent=m=="mag"?"Wat doet de kracht van de magneet met de snelheid van de kogel?":"Hoe ver rolt de bal op de tweede helling?";if(m=="gal")resetGal()}
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
-  if(d.mode)setMode(d.mode);else if(d.f!=null){fi=+d.f;document.querySelectorAll("[data-f]").forEach(x=>x.setAttribute("aria-pressed",x==b))}});
-$("kick").onclick=()=>{P.vx+=2/mass()};$("stopP").onclick=()=>{P={x:8,y:5.5,vx:0,vy:0};trail=[]};
+  if(d.mode)setMode(d.mode);
+  else if(d.s!=null){si=+d.s;document.querySelectorAll("[data-s]").forEach(x=>x.setAttribute("aria-pressed",x==b));resetMag()}
+  else if(d.show!=null){shown.add(+d.show);renderObs()}});
+$("mGo").onclick=()=>{if(stuck||off||(!mRun&&P.x>10))resetMag();mRun=!mRun;$("mGo").textContent=mRun?"❚❚ Pauze":"▶ Verder"};$("mReset").onclick=resetMag;
+$("showAll").onclick=()=>{SITS.forEach((q,i)=>shown.add(i));renderObs()};$("hideAll").onclick=()=>{shown.clear();renderObs()};
 $("drop").onclick=()=>{resetGal();rolling=true};$("gReset").onclick=resetGal;
 $("sb").addEventListener("input",resetGal);$("tW").addEventListener("change",resetGal);
 const svg=$("svg");
 const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
 const toM=q=>({x:(q.x-RX0)/PX,y:(q.y-RY0)/PX});
-svg.addEventListener("pointerdown",e=>{if(mode!="ijs")return;const q=toM(pt(e));if(Math.hypot(q.x-P.x,q.y-P.y)>1.2)return;pull={x:P.x,y:P.y};svg.setPointerCapture(e.pointerId);e.preventDefault()});
-svg.addEventListener("pointermove",e=>{if(pull)pull=toM(pt(e))});
-["pointerup","pointercancel"].forEach(t=>svg.addEventListener(t,()=>pull=null));
-setMode("ijs");requestAnimationFrame(loop);
+// zelf de magneet leggen door op de tafel te klikken
+svg.addEventListener("pointerdown",e=>{if(mode!="mag"||!e.target.closest("[data-table]"))return;const q=toM(pt(e));if(Math.hypot(q.x-P.x,q.y-P.y)<10)return;M=q;stuck=false;pauseT=0;if(!mRun&&!off){mRun=true;$("mGo").textContent="❚❚ Pauze"}});
+resetMag();renderObs();setMode("mag");requestAnimationFrame(loop);
 }
 </script>
 </body>
