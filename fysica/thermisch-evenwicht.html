@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thermisch evenwicht</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: helder klaslabo, groot leesbaar op een beamer
+IDEA: een gloeiende spijker in koud water: deeltjes, temperaturen en Q_af = Q_op
+LAYOUT: proefopstelling links, bediening rechts; onder 760px gestapeld
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eef0f2);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dde1e6,#2d3238);--card:light-dark(#f4f6f8,#1b1e22);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);min-height:100vh}
+.scene{display:flex;flex-direction:column;background:linear-gradient(#eef3f6,#e3e9ee);min-height:620px}
+.hud{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 0}
+.box{background:rgba(255,255,255,.96);color:#15171a;border-radius:12px;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.place h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1}
+.place p{margin:4px 0 0;font-size:15px;max-width:30ch}
+.read{display:grid;grid-template-columns:auto auto;gap:0 12px;font-variant-numeric:tabular-nums;align-items:baseline}
+.read small{font-size:13px;color:#5d636b;text-align:right}
+.read b{font-size:clamp(15px,1.9vw,20px);white-space:nowrap}
+.read .kind{grid-column:1/-1;text-align:right;font-weight:700;font-size:15px;margin-top:2px;max-width:32ch;justify-self:end}
+.stage{position:relative;flex:1;min-height:460px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.panel{padding:20px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;gap:18px}
+.back{color:var(--mut);font-size:14px;text-decoration:none}.back:hover{color:var(--ink);text-decoration:underline}
+h2{font-size:17px;margin:0 0 8px}
+.row,.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.col{display:flex;flex-direction:column;gap:14px}
+button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer;touch-action:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 10px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.sl label{font-weight:700}
+.sl output{font-variant-numeric:tabular-nums;color:var(--mut)}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--red);height:32px}
+.hint{color:var(--mut);font-size:14px;margin:0}
+label.tg{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+label.tg input{width:22px;height:22px;accent-color:var(--red)}
+.note{background:var(--card);border-radius:12px;padding:10px 14px;font-size:15px}
+.calc{background:var(--card);border-radius:12px;padding:12px 14px;font-size:16px;font-variant-numeric:tabular-nums;line-height:1.7}
+.tblwrap{overflow-x:auto;max-height:340px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mut);font-weight:700;position:sticky;top:0;background:var(--bg)}
+td.l,th.l{text-align:left}
+.empty td{text-align:left;color:var(--mut);white-space:normal}
+@media(min-width:761px){.scene{position:sticky;top:0;height:100vh}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.hud{flex-wrap:wrap}.read b{white-space:normal}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="scene" aria-label="Spijker en beker water">
+    <div class="hud">
+      <div class="box place"><h1>Thermisch evenwicht</h1><p id="sub"></p></div>
+      <div class="box read" id="read" aria-live="polite"></div>
+    </div>
+    <div class="stage"><svg id="svg" viewBox="0 0 720 620" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Spijker, beker water, deeltjes en grafiek"></svg></div>
+  </section>
+
+  <section class="panel">
+    <a class="back" href="../index.html">← Alle applets</a>
+    <div>
+      <h2>Proef</h2>
+      <div class="chips"><button data-pre="0" aria-pressed="true">1 spijker in 200 g water</button><button data-pre="1" aria-pressed="false">10 spijkers in 20 g water</button></div>
+    </div>
+    <div class="sl"><label for="sn">Aantal spijkers (elk 10 g ijzer)</label><output id="on"></output><input type="range" id="sn" min="1" max="10" step="1" value="1"></div>
+    <div class="sl"><label for="sw">Massa water</label><output id="ow"></output><input type="range" id="sw" min="20" max="400" step="10" value="200"></div>
+    <div class="col">
+      <div class="row"><button class="primary" id="flame">🔥 Spijker in de vlam houden</button><button class="primary" id="dip" disabled>In het water dompelen</button><button id="reset">Opnieuw</button></div>
+      <p class="hint">Stap 1: verwarm de spijker in de vlam. Stap 2: dompel de gloeiende spijker in het koude water.</p>
+    </div>
+    <div class="row">
+      <label class="tg"><input type="checkbox" id="tK"> Temperaturen ook in kelvin</label>
+      <label class="tg"><input type="checkbox" id="tP" checked> Deeltjes tonen</label>
+    </div>
+    <div class="note" id="note"></div>
+    <div class="note"><b>Begrippen.</b> De <b>temperatuur</b> geeft aan hoe snel de deeltjes gemiddeld bewegen. <b>Warmte</b> is energieoverdracht van een voorwerp op hoge temperatuur naar een voorwerp op lage temperatuur; de uitgewisselde energie is de <b>warmtehoeveelheid Q</b> (in J). Voorwerpen met dezelfde temperatuur zijn in <b>thermisch evenwicht</b>. In een geïsoleerd systeem is Q<sub>af</sub> = Q<sub>op</sub>.</div>
+  </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=(x,n=1)=>(Math.abs(x)<5e-10?0:x).toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
+const CFE=460,CW=4186,LV=2260e3,TF=800,T0=20;
+let st,hist,t,phase,Q,boilM;
+const ns=()=>+$("sn").value,mw0=()=>+$("sw").value/1000;
+function reset(){st={Ts:T0,Tw:T0,mw:mw0()};hist=[[0,T0,T0]];t=0;phase="koud";Q=0;boilM=0;$("flame").disabled=false;$("dip").disabled=true;$("flame").textContent="🔥 Spijker in de vlam houden";initP()}
+// deeltjes: rooster in de spijker, vrij bewegend in het water
+let ps=[],pw=[];
+function initP(){ps=[];for(let i=0;i<5;i++)for(let j=0;j<5;j++)ps.push({x:i,y:j,p:Math.random()*6});pw=[];for(let i=0;i<22;i++){const a=Math.random()*6.28;pw.push({x:Math.random(),y:Math.random(),vx:Math.cos(a),vy:Math.sin(a)})}}
+function step(dt){
+  const Cs=ns()*.01*CFE;
+  if(phase=="vlam"){st.Ts+=(TF+30-st.Ts)*dt*.6;if(st.Ts>=TF-2){st.Ts=TF;phase="gloeit";$("flame").disabled=true;$("dip").disabled=false;$("flame").textContent="De spijker gloeit (800 °C)"}}
+  if(phase=="water"){const h=Cs*1.1,Cw=st.mw*CW;let q=h*(st.Ts-st.Tw)*dt;
+    st.Ts-=q/Cs;Q+=q;
+    if(st.Tw>=100-1e-9){const dm=Math.min(st.mw,q/LV);st.mw-=dm;boilM+=dm;q-=dm*LV;st.Tw=100+q/Math.max(1e-6,st.mw*CW)}else st.Tw+=q/Cw;
+    if(st.Tw>100)st.Tw=100;
+    if(Math.abs(st.Ts-st.Tw)<.05){phase="evenwicht"}}
+  if(phase!="koud"&&phase!="gloeit"){t+=dt;if(hist.length==0||t-hist[hist.length-1][0]>.1)hist.push([t,st.Ts,st.Tw])}
+  // deeltjes bewegen
+  const as=Math.sqrt((st.Ts+273)/293),aw=Math.sqrt((st.Tw+273)/293);
+  for(const p of ps)p.p+=dt*(4+6*as);
+  for(const p of pw){p.x+=p.vx*dt*.25*aw;p.y+=p.vy*dt*.25*aw;if(p.x<0||p.x>1){p.vx*=-1;p.x=Math.max(0,Math.min(1,p.x))}if(p.y<0||p.y>1){p.vy*=-1;p.y=Math.max(0,Math.min(1,p.y))}}
+}
+const tc=T=>{const k=Math.max(0,Math.min(1,(T-20)/780));return `rgb(${Math.round(110+145*k)},${Math.round(116-60*k*(1-k)+40*k*k)},${Math.round(125-110*k)})`}; // grijs → rood/oranje gloed
+function wcol(T){const k=Math.max(0,Math.min(1,(T-15)/85));return `rgb(${Math.round(120+120*k)},${Math.round(180-40*k)},${Math.round(230-150*k)})`}
+function draw(){
+  const n=ns(),K=$("tK").checked,deg=T=>`${fmt(T,1)} °C${K?` = ${fmt(T+273,1)} K`:""}`;let o="";
+  // tafel
+  o+=`<rect x="0" y="330" width="720" height="10" fill="#8a6a3a"/>`;
+  // bunsenbrander
+  o+=`<rect x="70" y="280" width="24" height="50" fill="#5d636b"/><rect x="58" y="320" width="48" height="10" fill="#3c4148"/>`;
+  if(phase=="vlam"||phase=="koud"||phase=="gloeit")o+=`<path d="M82 280 C 66 250, 76 222, 82 200 C 90 222, 100 250, 82 280Z" fill="#1f6fd1" opacity=".75"/><path d="M82 280 C 74 262, 78 244, 82 232 C 87 244, 90 262, 82 280Z" fill="#9fd0ff"/>`;
+  // beker
+  const bx=300,by=180,bw=160,bh=150,lvl=Math.max(.1,st.mw/Math.max(mw0(),.02))*Math.min(1,.35+mw0()*1.6)*bh*.95;
+  o+=`<rect x="${bx}" y="${by+bh-lvl}" width="${bw}" height="${lvl}" fill="${wcol(st.Tw)}" opacity=".85"/><path d="M${bx} ${by} V${by+bh} H${bx+bw} V${by}" fill="none" stroke="#5d636b" stroke-width="4"/>`;
+  if(st.Tw>=99.9&&phase=="water")for(let i=0;i<8;i++){const x=bx+15+((i*37+t*90)%130),y=by+bh-((t*120+i*41)%lvl);o+=`<circle cx="${x}" cy="${y}" r="${3+i%3}" fill="none" stroke="#fff" stroke-width="1.6"/>`}
+  if(st.Tw>=99.9&&phase=="water")o+=`<text x="${bx+bw/2}" y="${by-30}" text-anchor="middle" font-size="14" font-weight="700" fill="#5d636b">sssss… het water kookt</text>`;
+  // spijker(s)
+  const inW=phase=="water"||phase=="evenwicht";
+  const sx=inW?bx+bw/2:82,sy=inW?by+bh-lvl*.55:205;
+  for(let i=0;i<Math.min(n,10);i++){const dx=(i-(Math.min(n,10)-1)/2)*9;o+=`<g transform="translate(${sx+dx} ${sy}) rotate(${inW?0:90})"><rect x="-3" y="-60" width="6" height="110" fill="${tc(st.Ts)}"/><rect x="-9" y="-64" width="18" height="6" rx="2" fill="${tc(st.Ts)}"/><path d="M-3 50 L0 60 L3 50Z" fill="${tc(st.Ts)}"/></g>`}
+  if(st.Ts>500)o+=`<circle cx="${sx}" cy="${sy}" r="70" fill="#ff7a1a" opacity="${(st.Ts-500)/1200}"/>`;
+  // thermometers als labels
+  o+=`<g font-size="15" font-weight="700"><text x="${inW?sx-90:82}" y="${inW?by-8:150}" text-anchor="middle" fill="#b5551a">spijker: ${fmt(st.Ts,0)} °C</text><text x="${bx+bw+12}" y="${by+bh-10}" fill="#1f6fd1">water: ${fmt(st.Tw,1)} °C</text></g>`;
+  // deeltjes
+  if($("tP").checked){
+    const zoom=(cx,cy,lab,col,inner)=>`<g transform="translate(${cx} ${cy})"><circle r="62" fill="#fff" stroke="${col}" stroke-width="3"/><clipPath id="c${lab}"><circle r="60"/></clipPath><g clip-path="url(#c${lab})">${inner}</g><text y="80" text-anchor="middle" font-size="13" font-weight="700" fill="${col}">deeltjes ${lab}</text></g>`;
+    const as=Math.sqrt((st.Ts+273)/293)*1.6;let a="";for(const p of ps){const x=-40+p.x*20+Math.sin(p.p*1.3)*as,y=-40+p.y*20+Math.cos(p.p)*as;a+=`<circle cx="${x}" cy="${y}" r="7" fill="${tc(st.Ts)}" stroke="#444"/>`}
+    let w="";for(const p of pw)w+=`<circle cx="${-54+p.x*108}" cy="${-54+p.y*108}" r="6" fill="#1f6fd1" opacity=".85"/>`;
+    o+=zoom(120,425,"spijker","#b5551a",a)+zoom(290,425,"water","#1f6fd1",w);
+  }
+  // grafiek
+  const GX=400,GY=380,GW=300,GH=160,tm=Math.max(10,t*1.1),Y=T=>GY+GH-T/850*GH,X=tt=>GX+30+tt/tm*(GW-40);
+  o+=`<rect x="${GX}" y="${GY-26}" width="${GW}" height="${GH+56}" rx="8" fill="#fff" stroke="#dde1e6"/><text x="${GX+8}" y="${GY-8}" font-size="13" font-weight="700">θ <tspan font-weight="400" fill="#5d636b">(°C)</tspan></text>`;
+  for(const T of [0,200,400,600,800])o+=`<line x1="${GX+30}" x2="${GX+GW-10}" y1="${Y(T)}" y2="${Y(T)}" stroke="#eef1f4"/><text x="${GX+26}" y="${Y(T)+4}" text-anchor="end" font-size="10" fill="#5d636b">${T}</text>`;
+  o+=`<line x1="${GX+30}" x2="${GX+30}" y1="${GY}" y2="${GY+GH}" stroke="#15171a"/><line x1="${GX+30}" x2="${GX+GW-10}" y1="${GY+GH}" y2="${GY+GH}" stroke="#15171a"/><text x="${GX+GW-10}" y="${GY+GH+16}" text-anchor="end" font-size="10" fill="#5d636b">t (s)</text>`;
+  if(hist.length>1){o+=`<polyline points="${hist.map(p=>`${X(p[0])},${Y(p[1])}`).join(" ")}" fill="none" stroke="#b5551a" stroke-width="2.5"/><polyline points="${hist.map(p=>`${X(p[0])},${Y(p[2])}`).join(" ")}" fill="none" stroke="#1f6fd1" stroke-width="2.5"/>`}
+  $("svg").innerHTML=o;
+  const msg={koud:"Spijker en water hebben dezelfde temperatuur: thermisch evenwicht.",vlam:"De vlam geeft warmte aan de spijker: zijn deeltjes trillen steeds heviger.",gloeit:"De spijker gloeit. Dompel hem in het water.",water:st.Tw>=99.9?"Het water kookt: de temperatuur blijft 100 °C. De warmte dient om water te laten verdampen (latente warmte).":"De spijker staat warmte af, het water neemt warmte op.",evenwicht:"Thermisch evenwicht: spijker en water hebben dezelfde temperatuur."}[phase];
+  $("read").innerHTML=`<small>spijker</small><b style="color:#b5551a">${deg(st.Ts)}</b><small>water</small><b style="color:#1f6fd1">${deg(st.Tw)}</b>${phase=="water"||phase=="evenwicht"?`<small>Q<sub>af</sub> = Q<sub>op</sub></small><b>${fmt(Q,0)} J</b>`:""}${boilM>1e-5?`<small>verdampt water</small><b>${fmt(boilM*1000,1)} g</b>`:""}<span class="kind">${msg}</span>`;
+  $("on").textContent=n+(n==1?" spijker":" spijkers")+` (${n*10} g)`;$("ow").textContent=$("sw").value+" g";
+  $("note").innerHTML=phase=="evenwicht"||phase=="water"?`De spijker gaf <b>${fmt(Q,0)} J</b> warmte af en het water nam evenveel warmte op${boilM>1e-5?` (een deel ervan als <b>latente warmte</b> om ${fmt(boilM*1000,1)} g water te laten verdampen)`:""}.`:"Druk op de knop met de vlam om te beginnen.";
+}
+let last=0;function loop(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;step(dt);draw();requestAnimationFrame(loop)}
+$("flame").onclick=()=>{if(phase=="koud"){phase="vlam";$("flame").disabled=true}};
+$("dip").onclick=()=>{phase="water";$("dip").disabled=true;t=0;hist=[[0,st.Ts,st.Tw]]};
+$("reset").onclick=reset;
+["sn","sw"].forEach(id=>$(id).addEventListener("input",()=>{document.querySelectorAll("[data-pre]").forEach(b=>b.setAttribute("aria-pressed","false"));reset()}));
+document.addEventListener("click",e=>{const b=e.target.closest("[data-pre]");if(!b)return;const p=[[1,200],[10,20]][+b.dataset.pre];$("sn").value=p[0];$("sw").value=p[1];document.querySelectorAll("[data-pre]").forEach(x=>x.setAttribute("aria-pressed",x==b));reset()});
+$("sub").textContent="Een gloeiende spijker in koud water.";
+reset();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>De calorimeter: warmtebalans</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: helder klaslabo, groot leesbaar op een beamer
+IDEA: een warm blok of ijsblokjes in een calorimeter met water: temperaturen naderen elkaar, Q_af = Q_op als staven, berekening van de eindtemperatuur
+LAYOUT: proefopstelling links, bediening rechts; onder 760px gestapeld
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eef0f2);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dde1e6,#2d3238);--card:light-dark(#f4f6f8,#1b1e22);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);min-height:100vh}
+.scene{display:flex;flex-direction:column;background:linear-gradient(#eef3f6,#e3e9ee);min-height:620px}
+.hud{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 0}
+.box{background:rgba(255,255,255,.96);color:#15171a;border-radius:12px;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.place h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1}
+.place p{margin:4px 0 0;font-size:15px;max-width:30ch}
+.read{display:grid;grid-template-columns:auto auto;gap:0 12px;font-variant-numeric:tabular-nums;align-items:baseline}
+.read small{font-size:13px;color:#5d636b;text-align:right}
+.read b{font-size:clamp(15px,1.9vw,20px);white-space:nowrap}
+.read .kind{grid-column:1/-1;text-align:right;font-weight:700;font-size:15px;margin-top:2px;max-width:32ch;justify-self:end}
+.stage{position:relative;flex:1;min-height:460px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.panel{padding:20px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;gap:18px}
+.back{color:var(--mut);font-size:14px;text-decoration:none}.back:hover{color:var(--ink);text-decoration:underline}
+h2{font-size:17px;margin:0 0 8px}
+.row,.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.col{display:flex;flex-direction:column;gap:14px}
+button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer;touch-action:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 10px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.sl label{font-weight:700}
+.sl output{font-variant-numeric:tabular-nums;color:var(--mut)}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--red);height:32px}
+.hint{color:var(--mut);font-size:14px;margin:0}
+label.tg{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+label.tg input{width:22px;height:22px;accent-color:var(--red)}
+.note{background:var(--card);border-radius:12px;padding:10px 14px;font-size:15px}
+.calc{background:var(--card);border-radius:12px;padding:12px 14px;font-size:16px;font-variant-numeric:tabular-nums;line-height:1.7}
+.tblwrap{overflow-x:auto;max-height:340px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mut);font-weight:700;position:sticky;top:0;background:var(--bg)}
+td.l,th.l{text-align:left}
+.empty td{text-align:left;color:var(--mut);white-space:normal}
+@media(min-width:761px){.scene{position:sticky;top:0;height:100vh}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.hud{flex-wrap:wrap}.read b{white-space:normal}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="scene" aria-label="Calorimeter">
+    <div class="hud">
+      <div class="box place"><h1>De calorimeter</h1><p id="sub"></p></div>
+      <div class="box read" id="read" aria-live="polite"></div>
+    </div>
+    <div class="stage"><svg id="svg" viewBox="0 0 720 620" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Calorimeter, grafiek en warmtebalans"></svg></div>
+  </section>
+
+  <section class="panel">
+    <a class="back" href="../index.html">← Alle applets</a>
+    <div>
+      <h2>Voorbeelden uit de cursus</h2>
+      <div class="chips" id="pres"></div>
+    </div>
+    <div>
+      <h2>Wat breng je in de calorimeter?</h2>
+      <div class="row"><button data-mode="blok" aria-pressed="true">Een warm blok</button><button data-mode="ijs" aria-pressed="false">IJsblokjes</button></div>
+    </div>
+    <div class="col">
+      <div class="sl"><label for="mw">Massa water</label><output id="omw"></output><input type="range" id="mw" min="50" max="500" step="10" value="300"></div>
+      <div class="sl"><label for="tw">Begintemperatuur water en calorimeter</label><output id="otw"></output><input type="range" id="tw" min="5" max="40" step="1" value="18"></div>
+      <div class="sl"><label for="cc">Warmtecapaciteit van de calorimeter C<sub>cal</sub></label><output id="occ"></output><input type="range" id="cc" min="0" max="300" step="5" value="100"></div>
+    </div>
+    <div id="pb" class="col">
+      <div class="sl"><label for="sb">Stof van het blok</label><span></span><select id="sb" style="grid-column:1/-1"></select></div>
+      <div class="sl"><label for="mb">Massa blok</label><output id="omb"></output><input type="range" id="mb" min="50" max="500" step="5" value="200"></div>
+      <div class="sl"><label for="tb">Begintemperatuur blok</label><output id="otb"></output><input type="range" id="tb" min="20" max="100" step="1" value="60"></div>
+    </div>
+    <div id="pi" class="col" hidden>
+      <div class="sl"><label for="mi">Massa ijs</label><output id="omi"></output><input type="range" id="mi" min="10" max="150" step="5" value="100"></div>
+      <div class="sl"><label for="ti">Begintemperatuur ijs</label><output id="oti"></output><input type="range" id="ti" min="-20" max="0" step="1" value="0"></div>
+    </div>
+    <div class="row"><button class="primary" id="go">Erin laten vallen</button><button id="reset">Opnieuw</button><label class="tg"><input type="checkbox" id="tR" checked> Roeren</label></div>
+    <p class="hint" id="warn"></p>
+    <label class="tg"><input type="checkbox" id="tC"> Berekening van de evenwichtstemperatuur tonen</label>
+    <div class="calc" id="calc" hidden></div>
+    <div class="note"><b>Warmtebalans</b> (thermisch geïsoleerd systeem): Q<sub>af</sub> = Q<sub>op</sub>. Wat warmer is, staat warmte af; wat kouder is, neemt warmte op, tot alles dezelfde eindtemperatuur θ<sub>e</sub> heeft.</div>
+  </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=(x,n=1)=>(Math.abs(x)<5e-10?0:x).toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
+const CW=4186,CI=2200,LM=334e3;
+const STOF=[{n:"ijzer",c:460,col:"#7d858e"},{n:"aluminium",c:880,col:"#c4cad1"},{n:"koper",c:387,col:"#c87533"},{n:"lood",c:128,col:"#6d7480"},{n:"marmer",c:880,col:"#ece8e0"},{n:"glas",c:800,col:"#bfe3e0"}];
+$("sb").innerHTML=STOF.map((s,i)=>`<option value="${i}">${s.n} (c = ${s.c} J/(kg·K))</option>`).join("");
+const PRES=[{n:"IJzer van 60 °C in water van 18 °C",m:"blok",v:{mw:300,tw:18,cc:100,sb:0,mb:200,tb:60}},
+ {n:"Opgave 27: marmer in water",m:"blok",v:{mw:100,tw:20,cc:0,sb:4,mb:125,tb:50}},
+ {n:"Opgave 46: ijs in de calorimeter",m:"ijs",v:{mw:500,tw:20,cc:105,mi:100,ti:0}}];
+$("pres").innerHTML=PRES.map((p,i)=>`<button data-pre="${i}">${p.n}</button>`).join("");
+let mode="blok",phase="klaar",t=0,drop=0,hist=[];
+const V=id=>+$(id).value;
+function calc(){ // eindtoestand en energieverdeling
+  const mw=V("mw")/1000,Tw=V("tw"),Cc=V("cc"),Cwc=mw*CW+Cc;
+  if(mode=="blok"){const s=STOF[V("sb")],mb=V("mb")/1000,Tb=V("tb"),Cb=mb*s.c,Te=(Cb*Tb+Cwc*Tw)/(Cb+Cwc);return {s,mw,Tw,Cc,Cwc,mb,Tb,Cb,Te,Qtot:Cb*(Tb-Te),ok:true}}
+  const mi=V("mi")/1000,Ti=V("ti"),Q1=mi*CI*(0-Ti),Q2=mi*LM;
+  if(Cwc*Tw<Q1)return {ok:false,mw,Tw,Cc,Cwc,mi,Ti};
+  let Te=(Cwc*Tw-Q1-Q2)/(Cwc+mi*CW),melt=mi;if(Te<0){Te=0;melt=(Cwc*Tw-Q1)/LM}
+  return {ok:true,mw,Tw,Cc,Cwc,mi,Ti,Q1,Q2,melt,Te,Qtot:Cwc*(Tw-Te)}}
+function state(R,Q){ // temperaturen na overdracht Q
+  if(mode=="blok")return {Tx:R.Tb-Q/R.Cb,Tw:R.Tw+Q/R.Cwc};
+  const Tw=R.Tw-Q/R.Cwc;let Ti,melted=0,Tm=null;
+  if(Q<R.Q1)Ti=R.Ti+Q/(R.mi*CI);else if(Q<R.Q1+R.melt*LM){Ti=0;melted=(Q-R.Q1)/LM}else{Ti=0;melted=R.melt;if(R.melt>=R.mi-1e-9)Tm=(Q-R.Q1-R.Q2)/(R.mi*CW)}
+  return {Tx:Tm!=null?Tm:Ti,Tw,melted}}
+function reset(){phase="klaar";t=0;drop=0;hist=[];$("go").disabled=false;const R=calc();$("warn").textContent=R.ok?"":"Te weinig of te koud water: het ijs kan niet tot 0 °C opwarmen. Neem meer of warmer water.";if(!R.ok)$("go").disabled=true}
+let Qn=0;
+function step(dt){const R=calc();if(!R.ok)return;
+  if(phase=="valt"){drop+=dt*2.2;if(drop>=1){drop=1;phase="meng";t=0}}
+  if(phase=="meng"){t+=dt;const tau=$("tR").checked?1:4;Qn=R.Qtot*(1-Math.exp(-t/tau));{const S0=state(R,Qn);if(Math.abs(S0.Tx-S0.Tw)<.1&&(mode=="blok"||Qn>R.Qtot*.98)){Qn=R.Qtot;phase="klaar2"}}
+    const S=state(R,Qn);if(!hist.length||t-hist[hist.length-1][0]>.05)hist.push([t,S.Tx,S.Tw])}
+  if(phase=="klaar"||phase=="valt")Qn=0}
+function draw(){
+  const R=calc();let o="";if(!R.ok){$("svg").innerHTML=`<text x="360" y="300" text-anchor="middle" font-size="18" fill="#5d636b">Pas de instellingen aan (zie het bericht rechts).</text>`;$("read").innerHTML="";labels();return}
+  const S=state(R,Qn),inside=phase=="meng"||phase=="klaar2";
+  // calorimeter
+  const cx=180,top=200,bot=470;
+  o+=`<rect x="${cx-120}" y="${top}" width="240" height="${bot-top}" rx="10" fill="#c4cad1" stroke="#5d636b" stroke-width="3"/><rect x="${cx-105}" y="${top+10}" width="210" height="${bot-top-22}" fill="#f6f6f2" stroke="#d6d6cc"/>`;
+  const iw=170,ih=bot-top-50,ix=cx-iw/2,iy=top+25,lvl=ih*(.3+V("mw")/500*.55);
+  o+=`<rect x="${ix}" y="${iy+ih-lvl}" width="${iw}" height="${lvl}" fill="#7db7ea" opacity=".85"/><rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="none" stroke="#8a96a6" stroke-width="3"/>`;
+  o+=`<rect x="${cx-130}" y="${top-16}" width="260" height="16" rx="4" fill="#5d636b"/>`;
+  // thermometer en roerstaaf
+  o+=`<rect x="${cx+40}" y="${top-120}" width="10" height="${ih+100}" rx="5" fill="#fff" stroke="#5d636b"/><circle cx="${cx+45}" cy="${top+ih-4}" r="9" fill="#e4002b"/><rect x="${cx+42}" y="${top+ih-10-(S.Tw+10)/70*(ih+70)}" width="6" height="${(S.Tw+10)/70*(ih+70)}" fill="#e4002b"/>`;
+  const sy=$("tR").checked&&phase=="meng"?Math.sin(t*9)*14:0;o+=`<line x1="${cx-50}" y1="${top-110}" x2="${cx-50}" y2="${top+ih-10+sy}" stroke="#5d636b" stroke-width="4"/><rect x="${cx-74}" y="${top+ih-14+sy}" width="48" height="6" fill="#5d636b"/>`;
+  // voorwerp
+  const wy=iy+ih-lvl;
+  if(mode=="blok"){const w=60*Math.cbrt(R.mb/.2),y=phase=="klaar"?60:inside?iy+ih-w-12:60+drop*(iy+ih-w-12-60);
+    const k=Math.max(0,Math.min(1,(S.Tx-20)/80));o+=`<rect x="${cx-20-w/2}" y="${y}" width="${w}" height="${w}" rx="4" fill="${R.s.col}" stroke="rgb(${Math.round(80+175*k)},60,40)" stroke-width="${2+3*k}"/>`}
+  else{const left=R.mi-S.melted,n=Math.max(1,Math.round(R.mi/.025)),sz=26*Math.cbrt(Math.max(0,left)/R.mi||0);
+    for(let i=0;i<n;i++){const x=cx-75+(i%3)*30,y0=phase=="klaar"?60+Math.floor(i/3)*30:inside?wy+4+Math.floor(i/3)*30:60+drop*(wy-60)+Math.floor(i/3)*30;if(sz>1)o+=`<rect x="${x}" y="${y0}" width="${sz}" height="${sz}" rx="4" fill="#e6f5ff" stroke="#8fc3e8" stroke-width="2" opacity=".95"/>`}}
+  o+=`<text x="${cx}" y="${bot+26}" text-anchor="middle" font-size="13" fill="#5d636b">calorimeter (buitenvat, piepschuim, binnenvat)</text>`;
+  // grafiek
+  const GX=380,GY=110,GW=320,GH=190,tm=Math.max(8,t+1),lo=Math.min(R.Tw,mode=="blok"?R.Tw:R.Ti,R.Te)-5,hi=Math.max(R.Tw,mode=="blok"?R.Tb:R.Tw)+5,X=x=>GX+36+x/tm*(GW-46),Y=v=>GY+GH-(v-lo)/(hi-lo)*GH;
+  o+=`<rect x="${GX}" y="${GY-28}" width="${GW}" height="${GH+60}" rx="8" fill="#fff" stroke="#dde1e6"/><text x="${GX+8}" y="${GY-10}" font-size="13" font-weight="700">θ <tspan font-weight="400" fill="#5d636b">(°C)</tspan></text>`;
+  const st=hi-lo>60?20:hi-lo>25?10:5;for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st)o+=`<line x1="${GX+36}" x2="${GX+GW-10}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eef1f4"/><text x="${GX+32}" y="${Y(v)+4}" text-anchor="end" font-size="10" fill="#5d636b">${v}</text>`;
+  o+=`<line x1="${GX+36}" x2="${GX+36}" y1="${GY}" y2="${GY+GH}" stroke="#15171a"/><text x="${GX+GW-10}" y="${GY+GH+16}" text-anchor="end" font-size="10" fill="#5d636b">t</text>`;
+  const xc=mode=="blok"?"#b5551a":"#6d3fc2";
+  if(hist.length>1)o+=`<polyline points="${hist.map(p=>`${X(p[0])},${Y(p[1])}`).join(" ")}" fill="none" stroke="${xc}" stroke-width="2.6"/><polyline points="${hist.map(p=>`${X(p[0])},${Y(p[2])}`).join(" ")}" fill="none" stroke="#1f6fd1" stroke-width="2.6"/>`;
+  if(phase=="klaar2")o+=`<line x1="${GX+36}" x2="${GX+GW-10}" y1="${Y(R.Te)}" y2="${Y(R.Te)}" stroke="#1a8a4f" stroke-dasharray="5 4"/><text x="${GX+GW-12}" y="${Y(R.Te)-5}" text-anchor="end" font-size="12" font-weight="700" fill="#1a8a4f">θe = ${fmt(R.Te,1)} °C</text>`;
+  o+=`<text x="${GX+44}" y="${GY+GH+34}" font-size="12" font-weight="700" fill="${xc}">— ${mode=="blok"?R.s.n:"ijs / smeltwater"}</text><text x="${GX+190}" y="${GY+GH+34}" font-size="12" font-weight="700" fill="#1f6fd1">— water + calorimeter</text>`;
+  // warmtebalans als staven
+  const BY=420,BW=320,sc=BW/Math.max(1,R.Qtot);
+  o+=`<rect x="${GX}" y="${BY-28}" width="${GW}" height="170" rx="8" fill="#fff" stroke="#dde1e6"/><text x="${GX+8}" y="${BY-10}" font-size="13" font-weight="700">warmtebalans (tot nu toe)</text>`;
+  const bar=(y,parts,lab)=>{let x=GX+12,s=`<text x="${GX+12}" y="${y-4}" font-size="12" font-weight="700">${lab}</text>`;for(const [q,c,n] of parts){const w=Math.max(0,q*sc*.9);s+=`<rect x="${x}" y="${y}" width="${w}" height="22" fill="${c}"/>${w>46?`<text x="${x+4}" y="${y+15}" font-size="10" fill="#fff" font-weight="700">${n}</text>`:""}`;x+=w}return s+`<text x="${GX+GW-10}" y="${y-4}" text-anchor="end" font-size="12">${fmt(parts.reduce((a,p)=>a+p[0],0),0)} J</text>`};
+  if(mode=="blok"){const dT=S.Tw-R.Tw;o+=bar(BY+14,[[R.Cb*(R.Tb-S.Tx),"#b5551a",R.s.n]],"Q_af (blok)")+bar(BY+70,[[R.mw*CW*dT,"#1f6fd1","water"],[R.Cc*dT,"#8a96a6","calorimeter"]],"Q_op")}
+  else{const q1=Math.min(Qn,R.Q1),q2=Math.max(0,Math.min(Qn-R.Q1,R.melt*LM)),q3=Math.max(0,Qn-R.Q1-R.melt*LM),dT=R.Tw-S.Tw;o+=bar(BY+14,[[R.mw*CW*dT,"#1f6fd1","water"],[R.Cc*dT,"#8a96a6","calorimeter"]],"Q_af")+bar(BY+70,[[q1,"#6d3fc2","ijs opwarmen"],[q2,"#c2187a","smelten"],[q3,"#2f9dbd","smeltwater"]],"Q_op")}
+  $("svg").innerHTML=o;
+  const xn=mode=="blok"?R.s.n:(S.melted>=R.mi-1e-9&&R.melt>=R.mi-1e-9?"smeltwater":"ijs");
+  $("read").innerHTML=`<small>${xn}</small><b style="color:${xc}">θ = ${fmt(S.Tx,1)} °C</b><small>water</small><b style="color:#1f6fd1">θ = ${fmt(S.Tw,1)} °C</b>${mode=="ijs"?`<small>gesmolten ijs</small><b>${fmt(S.melted*1000,0)} g van ${fmt(R.mi*1000,0)} g</b>`:""}<small>uitgewisselde warmte</small><b>Q = ${fmt(Qn,0)} J</b><span class="kind" style="color:#1a8a4f">${phase=="klaar2"?`Thermisch evenwicht bij θe = ${fmt(R.Te,1)} °C`:phase=="meng"?"De temperaturen naderen elkaar…":""}</span>`;
+  labels();
+  // berekening
+  if($("tC").checked){const c=$("calc");c.hidden=false;
+    if(mode=="blok")c.innerHTML=`<b>Q<sub>af</sub> = Q<sub>op</sub></b><br>c<sub>${R.s.n}</sub> · m<sub>blok</sub> · (θ<sub>blok</sub> − θ<sub>e</sub>) = (c<sub>water</sub> · m<sub>water</sub> + C<sub>cal</sub>) · (θ<sub>e</sub> − θ<sub>water</sub>)<br>${R.s.c} · ${fmt(R.mb,3)} · (${R.Tb} − θ<sub>e</sub>) = (4186 · ${fmt(R.mw,3)} + ${R.Cc}) · (θ<sub>e</sub> − ${R.Tw})<br>${fmt(R.Cb,1)} · (${R.Tb} − θ<sub>e</sub>) = ${fmt(R.Cwc,1)} · (θ<sub>e</sub> − ${R.Tw})<br>θ<sub>e</sub> = (${fmt(R.Cb,1)} · ${R.Tb} + ${fmt(R.Cwc,1)} · ${R.Tw}) / (${fmt(R.Cb,1)} + ${fmt(R.Cwc,1)}) = <b>${fmt(R.Te,2)} °C</b>`;
+    else c.innerHTML=`<b>Q<sub>op</sub> = Q<sub>af</sub></b><br>Q<sub>ijs opwarmen</sub> + Q<sub>smelten</sub> + Q<sub>smeltwater</sub> = Q<sub>water</sub> + Q<sub>cal</sub><br>c<sub>ijs</sub> · m<sub>ijs</sub> · ΔT<sub>ijs</sub> + L<sub>m</sub> · m<sub>ijs</sub> + c<sub>water</sub> · m<sub>ijs</sub> · θ<sub>e</sub> = (c<sub>water</sub> · m<sub>water</sub> + C<sub>cal</sub>) · (θ<sub>water</sub> − θ<sub>e</sub>)<br>2200 · ${fmt(R.mi,3)} · ${-R.Ti} + 334000 · ${fmt(R.mi,3)} + 4186 · ${fmt(R.mi,3)} · θ<sub>e</sub> = (4186 · ${fmt(R.mw,3)} + ${R.Cc}) · (${R.Tw} − θ<sub>e</sub>)<br>${fmt(R.Q1,0)} + ${fmt(R.Q2,0)} + ${fmt(R.mi*CW,1)} · θ<sub>e</sub> = ${fmt(R.Cwc,1)} · (${R.Tw} − θ<sub>e</sub>)<br>${R.melt<R.mi-1e-9?`Dit geeft een negatieve θ<sub>e</sub>: niet al het ijs smelt. Dan is θ<sub>e</sub> = <b>0 °C</b> en smelt er ${fmt(R.melt*1000,1)} g ijs.`:`θ<sub>e</sub> = (${fmt(R.Cwc,1)} · ${R.Tw} − ${fmt(R.Q1,0)} − ${fmt(R.Q2,0)}) / (${fmt(R.Cwc,1)} + ${fmt(R.mi*CW,1)}) = <b>${fmt(R.Te,2)} °C</b>`}`}else $("calc").hidden=true;
+}
+function labels(){$("omw").textContent=V("mw")+" g";$("otw").textContent=V("tw")+" °C";$("occ").textContent=V("cc")+" J/K";$("omb").textContent=V("mb")+" g";$("otb").textContent=V("tb")+" °C";$("omi").textContent=V("mi")+" g";$("oti").textContent=V("ti")+" °C"}
+let last=0;function loop(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;step(dt);draw();requestAnimationFrame(loop)}
+function setMode(m){mode=m;document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode==m));$("pb").hidden=m!="blok";$("pi").hidden=m!="ijs";
+  $("sub").textContent=m=="blok"?"Een warm blok in koud water: welke eindtemperatuur?":"IJsblokjes in warm water: een warmtebalans met een faseovergang.";reset()}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.mode)setMode(b.dataset.mode);
+  if(b.dataset.pre!=null){const p=PRES[+b.dataset.pre];for(const k in p.v)$(k).value=p.v[k];setMode(p.m)}});
+document.querySelectorAll("input[type=range],select").forEach(i=>i.addEventListener("input",reset));
+$("go").onclick=()=>{if(phase=="klaar"){phase="valt";$("go").disabled=true}};$("reset").onclick=reset;
+setMode("blok");requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

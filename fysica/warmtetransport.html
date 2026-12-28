@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Warmtetransport: geleiding, convectie en straling</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: helder klaslabo, groot leesbaar op een beamer
+IDEA: staven met wasbolletjes boven een vlam, een convectiestroom met gekleurde deeltjes, een zwart en een wit blikje onder een lamp
+LAYOUT: proefopstelling links, bediening rechts; onder 760px gestapeld
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eef0f2);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dde1e6,#2d3238);--card:light-dark(#f4f6f8,#1b1e22);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);min-height:100vh}
+.scene{display:flex;flex-direction:column;background:linear-gradient(#eef3f6,#e3e9ee);min-height:620px}
+.hud{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 0}
+.box{background:rgba(255,255,255,.96);color:#15171a;border-radius:12px;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.place h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1}
+.place p{margin:4px 0 0;font-size:15px;max-width:30ch}
+.read{display:grid;grid-template-columns:auto auto;gap:0 12px;font-variant-numeric:tabular-nums;align-items:baseline}
+.read small{font-size:13px;color:#5d636b;text-align:right}
+.read b{font-size:clamp(15px,1.9vw,20px);white-space:nowrap}
+.read .kind{grid-column:1/-1;text-align:right;font-weight:700;font-size:15px;margin-top:2px;max-width:32ch;justify-self:end}
+.stage{position:relative;flex:1;min-height:460px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.panel{padding:20px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;gap:18px}
+.back{color:var(--mut);font-size:14px;text-decoration:none}.back:hover{color:var(--ink);text-decoration:underline}
+h2{font-size:17px;margin:0 0 8px}
+.row,.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.col{display:flex;flex-direction:column;gap:14px}
+button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer;touch-action:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 10px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.sl label{font-weight:700}
+.sl output{font-variant-numeric:tabular-nums;color:var(--mut)}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--red);height:32px}
+.hint{color:var(--mut);font-size:14px;margin:0}
+label.tg{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+label.tg input{width:22px;height:22px;accent-color:var(--red)}
+.note{background:var(--card);border-radius:12px;padding:10px 14px;font-size:15px}
+.calc{background:var(--card);border-radius:12px;padding:12px 14px;font-size:16px;font-variant-numeric:tabular-nums;line-height:1.7}
+.tblwrap{overflow-x:auto;max-height:340px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mut);font-weight:700;position:sticky;top:0;background:var(--bg)}
+td.l,th.l{text-align:left}
+.empty td{text-align:left;color:var(--mut);white-space:normal}
+@media(min-width:761px){.scene{position:sticky;top:0;height:100vh}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.hud{flex-wrap:wrap}.read b{white-space:normal}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="scene" aria-label="Warmtetransport">
+    <div class="hud">
+      <div class="box place"><h1 id="title"></h1><p id="sub"></p></div>
+      <div class="box read" id="read" aria-live="polite"></div>
+    </div>
+    <div class="stage"><svg id="svg" viewBox="0 0 720 620" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Proefopstelling warmtetransport"></svg></div>
+  </section>
+
+  <section class="panel">
+    <a class="back" href="../index.html">← Alle applets</a>
+    <div>
+      <h2>Welke proef?</h2>
+      <div class="row"><button data-mode="gel" aria-pressed="true">Geleiding</button><button data-mode="con" aria-pressed="false">Convectie</button><button data-mode="str" aria-pressed="false">Straling</button></div>
+    </div>
+    <div id="pgel" class="col">
+      <p class="hint">Vijf staven van 25 cm hangen met hun linkeruiteinde in een vlam. Op de staven kleven wasbolletjes (paraffine smelt bij ongeveer 52 °C).</p>
+      <div class="sl"><label for="ssp">Tijd versneld</label><output id="osp"></output><input type="range" id="ssp" min="5" max="60" step="5" value="20"></div>
+      <div class="sl"><label for="srod">Deeltjes bekijken in de staaf van</label><span></span><select id="srod" style="grid-column:1/-1"></select></div>
+      <div class="note"><b>Geleiding</b>: de deeltjes trillen heviger waar het warm is en geven die trilling door aan hun buren. De deeltjes zelf verplaatsen niet. Metalen zijn goede <b>geleiders</b>, glas en hout zijn <b>isolatoren</b>.</div>
+    </div>
+    <div id="pcon" class="col" hidden>
+      <div class="row"><button data-sc="beker" aria-pressed="true">Beker water</button><button data-sc="kamer" aria-pressed="false">Kamer met radiator</button></div>
+      <p class="hint">De verwarming zit links onderaan. Volg de gekleurde deeltjes.</p>
+      <div class="note"><b>Convectie</b> (stroming): het warme fluïdum zet uit, wordt minder dicht en stijgt; het koudere fluïdum daalt. Er is dus een verplaatsing van deeltjes. Dat kan alleen in vloeistoffen en gassen.</div>
+    </div>
+    <div id="pstr" class="col" hidden>
+      <p class="hint">Een zwart en een wit blikje met evenveel water staan even ver van een lamp. Zet de lamp aan, en na een tijd weer uit.</p>
+      <div class="note"><b>Straling</b>: warmtetransport zonder materie, ook doorheen vacuüm (zoals van de zon). Zwarte voorwerpen absorberen infrarode straling goed en warmen snel op, maar stralen ook snel uit en koelen snel af. Witte voorwerpen weerkaatsen de straling.</div>
+    </div>
+    <div class="row"><button class="primary" id="go">▶ Start</button><button id="reset">Opnieuw</button></div>
+  </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=(x,n=1)=>(Math.abs(x)<5e-10?0:x).toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
+let mode="gel",run=false,last=0;
+const heat=T=>{const k=Math.max(0,Math.min(1,(T-20)/480));return `rgb(${Math.round(150+105*k)},${Math.round(150-60*k)},${Math.round(160-130*k)})`};
+/* ---------- geleiding ---------- */
+// temperatuurvereffeningscoëfficiënt α in m²/s
+const RODS=[{n:"koper",a:1.11e-4,col:"#c87533"},{n:"aluminium",a:9.7e-5,col:"#c4cad1"},{n:"ijzer",a:2.3e-5,col:"#7d858e"},{n:"glas",a:3.4e-7,col:"#bfe3e0"},{n:"hout",a:1.5e-7,col:"#b98a55"}];
+$("srod").innerHTML=RODS.map((r,i)=>`<option value="${i}">${r.n}</option>`).join("");
+const N=50,DX=.005,BEADS=[.05,.1,.15,.2],BETA=.002;
+let G,gt;
+function gReset(){G=RODS.map(()=>({T:new Array(N).fill(20),fall:BEADS.map(()=>null)}));gt=0}
+function gStep(dt){const sim=dt*+$("ssp").value;const n=Math.ceil(sim/.05),h=sim/n;
+  for(let k=0;k<n;k++){RODS.forEach((r,i)=>{const T=G[i].T,nT=T.slice();for(let j=0;j<N;j++){if(j<3){nT[j]=500;continue}const l=T[j-1],rr=j<N-1?T[j+1]:T[j];nT[j]=T[j]+r.a*h*(l-2*T[j]+rr)/(DX*DX)-BETA*h*(T[j]-20)}G[i].T=nT;
+      BEADS.forEach((x,b)=>{if(G[i].fall==null)return;});
+      BEADS.forEach((x,b)=>{if(G[i].fall[b]==null&&nT[Math.round(x/DX)]>=52)G[i].fall[b]={t:gt,y:0}})});gt+=h}
+  for(const g of G)for(const f of g.fall)if(f&&f.y<1)f.y=Math.min(1,f.y+dt*2)}
+let gph=0;
+function gDraw(){let o="";const X0=150,PX=2000; // 2000 px per m → 25 cm = 500 px
+  o+=`<rect x="0" y="470" width="720" height="10" fill="#8a6a3a"/>`;
+  o+=`<rect x="76" y="380" width="24" height="90" fill="#5d636b"/>`;
+  if(run||gt>0)o+=`<path d="M88 380 C 66 330, 80 290, 88 120 C 98 290, 112 330, 88 380Z" fill="#1f6fd1" opacity=".55"/><path d="M88 380 C 80 340, 84 320, 88 250 C 93 320, 96 340, 88 380Z" fill="#9fd0ff"/>`;
+  RODS.forEach((r,i)=>{const y=150+i*60,T=G[i].T;
+    for(let j=0;j<N;j++)o+=`<rect x="${X0-60+j*DX*PX-(j<3?0:0)}" y="${y-7}" width="${DX*PX+.6}" height="14" fill="${j<3?heat(500):heat(T[j])}"/>`;
+    o+=`<rect x="${X0-60}" y="${y-7}" width="${N*DX*PX}" height="14" fill="none" stroke="${r.col}" stroke-width="2.5"/><text x="${X0-60+N*DX*PX+10}" y="${y+5}" font-size="14" font-weight="700">${r.n}</text>`;
+    BEADS.forEach((x,b)=>{const f=G[i].fall[b],bx=X0-60+x*PX,by=y+14+(f?f.y*(460-y-14):0);o+=`<ellipse cx="${bx}" cy="${by}" rx="7" ry="6" fill="#f6eec8" stroke="#b8a55a" stroke-width="1.5" opacity="${f&&f.y>=1?.6:1}"/>`});
+  });
+  for(const x of BEADS)o+=`<text x="${X0-60+x*PX}" y="140" text-anchor="middle" font-size="11" fill="#5d636b">${x*100} cm</text>`;
+  // deeltjes
+  const ri=+$("srod").value,T=G[ri].T;gph+=.25;o+=`<rect x="140" y="500" width="440" height="80" rx="10" fill="#fff" stroke="#dde1e6"/><text x="150" y="518" font-size="12" font-weight="700">deeltjes in de staaf van ${RODS[ri].n} (eerste 12 cm)</text>`;
+  for(let j=0;j<12;j++){const Tj=T[Math.min(N-1,j*2+3)],amp=1.5+Math.sqrt(Math.max(0,Tj-20))*.55;for(let rr=0;rr<2;rr++)o+=`<circle cx="${165+j*34+Math.sin(gph*(3+j%3)+rr*2+j)*amp}" cy="${540+rr*22+Math.cos(gph*(2.6+j%2)+j)*amp*.6}" r="8" fill="${heat(Tj)}" stroke="#444"/>`}
+  $("svg").innerHTML=o;
+  const done=RODS.map((r,i)=>G[i].fall.filter(f=>f).length);
+  $("read").innerHTML=`<small>verstreken tijd</small><b>t = ${fmt(gt,0)} s</b>${RODS.map((r,i)=>`<small>${r.n}</small><b>${done[i]} van 4 bolletjes gevallen</b>`).join("")}`;
+  $("osp").textContent=$("ssp").value+"×"}
+/* ---------- convectie ---------- */
+let sc="beker",P=[],cs=0;
+function cReset(){P=[];for(let i=0;i<160;i++)P.push({x:Math.random(),y:Math.random(),T:15});cs=0}
+function vel(x,y){// stroomfunctie ψ = sin(πx)·sin(πy): stijgen links, dalen rechts (y naar beneden)
+  const u=-Math.PI*Math.sin(Math.PI*x)*Math.cos(Math.PI*y),v=Math.PI*Math.cos(Math.PI*x)*Math.sin(Math.PI*y);return [u*cs,v*cs]}
+function cStep(dt){if(run)cs=Math.min(.12,cs+dt*.03);else cs=Math.max(0,cs-dt*.03);
+  for(const p of P){const [u,v]=vel(p.x,p.y);p.x+=(u*-1)*dt;p.y+=(v*-1)*dt; // omgekeerd zodat het links stijgt
+    p.x+=(Math.random()-.5)*.004;p.y+=(Math.random()-.5)*.004;p.x=Math.max(.02,Math.min(.98,p.x));p.y=Math.max(.02,Math.min(.98,p.y));
+    if(run&&p.x<.3&&p.y>.75)p.T=Math.min(70,p.T+dt*30);else p.T+= (15-p.T)*dt*.12}}
+function cDraw(){let o="";const bx=sc=="beker"?190:80,by=sc=="beker"?140:110,bw=sc=="beker"?340:560,bh=sc=="beker"?330:400;
+  if(sc=="beker"){o+=`<rect x="0" y="500" width="720" height="10" fill="#8a6a3a"/><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="#d8ecfa"/><path d="M${bx} ${by-20} V${by+bh} H${bx+bw} V${by-20}" fill="none" stroke="#5d636b" stroke-width="4"/>`;
+    o+=`<rect x="${bx+20}" y="${by+bh+2}" width="24" height="28" fill="#5d636b"/>`;if(run)o+=`<path d="M${bx+32} ${by+bh+2} c -14 -10 -6 -26 0 -34 c 6 8 14 24 0 34z" fill="#1f6fd1" opacity=".7" transform="translate(0 30)"/><text x="${bx+60}" y="${by+bh+28}" font-size="13" font-weight="700" fill="#e4002b">verwarming</text>`}
+  else{o+=`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="#f5efe4" stroke="#8a6a3a" stroke-width="8"/><rect x="${bx+6}" y="${by+70}" width="14" height="120" fill="#bfe0f5" stroke="#5d636b"/><text x="${bx+30}" y="${by+100}" font-size="12" fill="#5d636b">raam</text>`;
+    o+=`<g>${[0,1,2,3,4,5].map(i=>`<rect x="${bx+10}" y="${by+bh-130+i*18}" width="44" height="12" rx="3" fill="${run?"#e98a6a":"#c4cad1"}" stroke="#5d636b"/>`).join("")}</g><text x="${bx+60}" y="${by+bh-20}" font-size="13" font-weight="700" fill="#e4002b">radiator</text>`}
+  for(const p of P){const k=(p.T-15)/55;o+=`<circle cx="${bx+p.x*bw}" cy="${by+p.y*bh}" r="5" fill="rgb(${Math.round(40+215*k)},${Math.round(110-40*k)},${Math.round(220-180*k)})"/>`}
+  if(cs>.03){o+=`<g stroke="#15171a" stroke-width="3" fill="none" opacity=".45"><path d="M${bx+bw*.18} ${by+bh*.8} V${by+bh*.2}"/><path d="M${bx+bw*.18} ${by+bh*.2} l-8 14 M${bx+bw*.18} ${by+bh*.2} l8 14"/><path d="M${bx+bw*.82} ${by+bh*.2} V${by+bh*.8}"/><path d="M${bx+bw*.82} ${by+bh*.8} l-8 -14 M${bx+bw*.82} ${by+bh*.8} l8 -14"/></g>`}
+  $("svg").innerHTML=o;
+  $("read").innerHTML=`<small>verwarming</small><b>${run?"aan":"uit"}</b><span class="kind">${cs>.03?"Warm "+(sc=="beker"?"water":"lucht")+" stijgt boven de verwarming, koud "+(sc=="beker"?"water":"lucht")+" daalt aan de andere kant: een convectiestroom.":"Geen stroming: de deeltjes bewegen alleen willekeurig."}</span>`}
+/* ---------- straling ---------- */
+let S,st,sh;
+function sReset(){S={zw:20,wi:20};st=0;sh=[[0,20,20]]}
+function sStep(dt){const sim=dt*4;const L=run?1:0;for(const [k,a] of [["zw",.95],["wi",.2]]){S[k]+=(L*a*1.2-a*.045*(S[k]-20)-.008*(S[k]-20))*sim}st+=sim;if(st-sh[sh.length-1][0]>4)sh.push([st,S.zw,S.wi])}
+function sDraw(){let o="";
+  o+=`<rect x="0" y="330" width="720" height="10" fill="#8a6a3a"/>`;
+  o+=`<rect x="352" y="70" width="16" height="70" fill="#5d636b"/><path d="M330 140 h60 l14 40 h-88z" fill="${run?"#ffd84a":"#c4cad1"}" stroke="#5d636b" stroke-width="2"/>`;
+  if(run){o+=`<circle cx="360" cy="188" r="30" fill="#ffd84a" opacity=".35"/>`;
+    const now=performance.now()/120;
+    for(const x1 of [175,505])for(let k=0;k<3;k++){const x0=360+(x1<360?-28:28),y0=190+k*10,y1=222,L=Math.hypot(x1-x0,y1-y0),ux=(x1-x0)/L,uy=(y1-y0)/L;let d=`M${x0} ${y0}`;
+      for(let s2=1;s2<=24;s2++){const f=s2/24,w=Math.sin(f*18+now+k)*5;d+=` L${x0+ux*L*f-uy*w} ${y0+uy*L*f+ux*w}`}o+=`<path d="${d}" fill="none" stroke="#e4002b" stroke-width="2" opacity=".7"/>`}
+    o+=`<path d="M560 240 q 30 -30 70 -40" fill="none" stroke="#e4002b" stroke-width="2" stroke-dasharray="5 4"/><text x="600" y="190" font-size="12" fill="#e4002b">weerkaatst</text>`}
+  for(const [x,k,f,lab] of [[160,"zw","#1d1f22","zwart blikje"],[520,"wi","#f7f7f7","wit blikje"]]){o+=`<rect x="${x-40}" y="230" width="80" height="100" rx="6" fill="${f}" stroke="#5d636b" stroke-width="2"/><ellipse cx="${x}" cy="230" rx="40" ry="8" fill="${f}" stroke="#5d636b" stroke-width="2"/><text x="${x}" y="360" text-anchor="middle" font-size="14" font-weight="700">${lab}: ${fmt(S[k],1)} °C</text>`}
+  const GX=30,GY=410,GW=670,GH=150,tm=Math.max(300,st*1.05),X=t=>GX+50+t/tm*(GW-70),Y=T=>GY+GH-(T-15)/35*GH;
+  o+=`<rect x="${GX}" y="${GY-28}" width="${GW}" height="${GH+60}" rx="8" fill="#fff" stroke="#dde1e6"/><text x="${GX+10}" y="${GY-10}" font-size="13" font-weight="700">θ <tspan font-weight="400" fill="#5d636b">(°C)</tspan></text>`;
+  for(let T=15;T<=50;T+=5)o+=`<line x1="${GX+50}" x2="${GX+GW-20}" y1="${Y(T)}" y2="${Y(T)}" stroke="#eef1f4"/><text x="${GX+45}" y="${Y(T)+4}" text-anchor="end" font-size="10" fill="#5d636b">${T}</text>`;
+  o+=`<line x1="${GX+50}" x2="${GX+50}" y1="${GY}" y2="${GY+GH}" stroke="#15171a"/><text x="${GX+GW-20}" y="${GY+GH+16}" text-anchor="end" font-size="10" fill="#5d636b">t</text>`;
+  if(sh.length>1)o+=`<polyline points="${sh.map(p=>`${X(p[0])},${Y(p[1])}`).join(" ")}" fill="none" stroke="#1d1f22" stroke-width="3"/><polyline points="${sh.map(p=>`${X(p[0])},${Y(p[2])}`).join(" ")}" fill="none" stroke="#8a96a6" stroke-width="3" stroke-dasharray="7 4"/>`;
+  o+=`<text x="${GX+60}" y="${GY+12}" font-size="12" font-weight="700">— zwart</text><text x="${GX+130}" y="${GY+12}" font-size="12" font-weight="700" fill="#8a96a6">- - wit</text>`;
+  $("svg").innerHTML=o;
+  $("read").innerHTML=`<small>lamp</small><b>${run?"aan":"uit"}</b><small>zwart blikje</small><b>${fmt(S.zw,1)} °C</b><small>wit blikje</small><b>${fmt(S.wi,1)} °C</b>`}
+/* ---------- algemeen ---------- */
+function loop(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;
+  if(mode=="gel"){if(run)gStep(dt);else for(const g of G)for(const f of g.fall)if(f&&f.y<1)f.y=Math.min(1,f.y+dt*2);gDraw()}else if(mode=="con"){cStep(dt);cDraw()}else{sStep(dt);sDraw()}requestAnimationFrame(loop)}
+const TXT={gel:["Geleiding","Welke staaf geleidt de warmte het best?","▶ Vlam aansteken"],con:["Convectie","Hoe verspreidt de warmte zich in een vloeistof of gas?","▶ Verwarming aan"],str:["Straling","Warmt een zwart of een wit blikje sneller op?","▶ Lamp aan"]};
+function setBtn(){$("go").textContent=run?(mode=="gel"?"❚❚ Vlam uit":mode=="con"?"Verwarming uit":"Lamp uit"):TXT[mode][2]}
+function setMode(m){mode=m;run=false;document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode==m));["gel","con","str"].forEach(k=>$("p"+k).hidden=k!=m);$("title").textContent=TXT[m][0];$("sub").textContent=TXT[m][1];setBtn()}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.mode)setMode(b.dataset.mode);if(b.dataset.sc){sc=b.dataset.sc;document.querySelectorAll("[data-sc]").forEach(x=>x.setAttribute("aria-pressed",x==b));cReset()}});
+$("go").onclick=()=>{run=!run;setBtn()};
+$("reset").onclick=()=>{run=false;if(mode=="gel")gReset();else if(mode=="con")cReset();else sReset();setBtn()};
+gReset();cReset();sReset();setMode("gel");requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

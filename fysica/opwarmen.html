@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opwarmen: Q = c · m · ΔT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: helder klaslabo, groot leesbaar op een beamer
+IDEA: een stof opwarmen met een gekend vermogen: θ(Q)-grafiek, vergelijk stoffen en massa's; zand en water in de zon
+LAYOUT: proefopstelling links, bediening rechts; onder 760px gestapeld
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eef0f2);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dde1e6,#2d3238);--card:light-dark(#f4f6f8,#1b1e22);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);min-height:100vh}
+.scene{display:flex;flex-direction:column;background:linear-gradient(#eef3f6,#e3e9ee);min-height:620px}
+.hud{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 0}
+.box{background:rgba(255,255,255,.96);color:#15171a;border-radius:12px;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.place h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1}
+.place p{margin:4px 0 0;font-size:15px;max-width:30ch}
+.read{display:grid;grid-template-columns:auto auto;gap:0 12px;font-variant-numeric:tabular-nums;align-items:baseline}
+.read small{font-size:13px;color:#5d636b;text-align:right}
+.read b{font-size:clamp(15px,1.9vw,20px);white-space:nowrap}
+.read .kind{grid-column:1/-1;text-align:right;font-weight:700;font-size:15px;margin-top:2px;max-width:32ch;justify-self:end}
+.stage{position:relative;flex:1;min-height:460px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.panel{padding:20px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;gap:18px}
+.back{color:var(--mut);font-size:14px;text-decoration:none}.back:hover{color:var(--ink);text-decoration:underline}
+h2{font-size:17px;margin:0 0 8px}
+.row,.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.col{display:flex;flex-direction:column;gap:14px}
+button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer;touch-action:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 10px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.sl label{font-weight:700}
+.sl output{font-variant-numeric:tabular-nums;color:var(--mut)}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--red);height:32px}
+.hint{color:var(--mut);font-size:14px;margin:0}
+label.tg{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+label.tg input{width:22px;height:22px;accent-color:var(--red)}
+.note{background:var(--card);border-radius:12px;padding:10px 14px;font-size:15px}
+.calc{background:var(--card);border-radius:12px;padding:12px 14px;font-size:16px;font-variant-numeric:tabular-nums;line-height:1.7}
+.tblwrap{overflow-x:auto;max-height:340px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mut);font-weight:700;position:sticky;top:0;background:var(--bg)}
+td.l,th.l{text-align:left}
+.empty td{text-align:left;color:var(--mut);white-space:normal}
+@media(min-width:761px){.scene{position:sticky;top:0;height:100vh}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.hud{flex-wrap:wrap}.read b{white-space:normal}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="scene" aria-label="Opwarmen van een stof">
+    <div class="hud">
+      <div class="box place"><h1 id="title"></h1><p id="sub"></p></div>
+      <div class="box read" id="read" aria-live="polite"></div>
+    </div>
+    <div class="stage"><svg id="svg" viewBox="0 0 720 620" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Proefopstelling en grafiek"></svg></div>
+  </section>
+
+  <section class="panel">
+    <a class="back" href="../index.html">← Alle applets</a>
+    <div>
+      <h2>Welke proef?</h2>
+      <div class="row"><button data-mode="dom" aria-pressed="true">Opwarmen met een verwarmingselement</button><button data-mode="zee" aria-pressed="false">Zand en water in de zon</button></div>
+    </div>
+    <div id="pd" class="col">
+      <div class="sl"><label for="ss">Stof</label><span></span><select id="ss" style="grid-column:1/-1"></select></div>
+      <div class="sl"><label for="sm">Massa m</label><output id="om"></output><input type="range" id="sm" min="0.1" max="1" step="0.1" value="0.5"></div>
+      <div class="sl"><label for="sp">Vermogen van het verwarmingselement</label><output id="op"></output><input type="range" id="sp" min="100" max="1000" step="50" value="500"></div>
+      <div class="row"><button class="primary" id="go">▶ Verwarmen</button><button id="reset">Opnieuw (nieuwe meting)</button><button id="clr">Grafiek en tabel wissen</button></div>
+      <p class="hint">Er gaat geen warmte verloren: alle energie van het verwarmingselement gaat naar de stof. De vorige metingen blijven op de grafiek staan om te vergelijken.</p>
+      <div>
+        <h2>Meettabel</h2>
+        <div class="row" style="margin-bottom:6px"><button id="note">Meting noteren</button></div>
+        <div class="tblwrap"><table><thead><tr><th class="l">stof</th><th>m (kg)</th><th>Q (J)</th><th>ΔT (K)</th><th>Q / ΔT (J/K)</th><th>c = Q / (m · ΔT)</th></tr></thead><tbody id="tb"></tbody></table></div>
+      </div>
+      <div class="note"><b>Q = c · m · ΔT</b>. De warmtecapaciteit van het voorwerp is C = Q / ΔT = c · m (in J/K). De specifieke warmtecapaciteit c (in J/(kg·K)) hangt alleen af van de stof.</div>
+    </div>
+    <div id="pz" class="col" hidden>
+      <div class="row"><button class="primary" id="zgo">▶ Start</button><button id="zreset">Opnieuw</button></div>
+      <p class="hint">In beide bakken zit evenveel stof (1 kg) en ze krijgen evenveel zonlicht. Zand: c = 800 J/(kg·K). Water: c = 4186 J/(kg·K), ruim vijf keer zo groot.</p>
+      <div class="note" id="znote"></div>
+    </div>
+  </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=(x,n=1)=>(Math.abs(x)<5e-10?0:x).toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
+// stofconstanten (tabel stofconstanten): c in J/(kg·K), max = veilige eindtemperatuur in de proef
+const STOF=[{n:"water",c:4186,liq:1,col:"#5aa0e6",max:95},{n:"zeewater",c:3930,liq:1,col:"#3f86c9",max:95},{n:"olijfolie",c:1650,liq:1,col:"#d9c24a",max:120},{n:"ethanol (alcohol)",c:2430,liq:1,col:"#c9e3f5",max:75},
+ {n:"aluminium",c:880,liq:0,col:"#c4cad1",max:200},{n:"ijzer",c:460,liq:0,col:"#7d858e",max:200},{n:"koper",c:387,liq:0,col:"#c87533",max:200},{n:"lood",c:128,liq:0,col:"#6d7480",max:200},{n:"glas",c:800,liq:0,col:"#bfe3e0",max:200},{n:"zand",c:800,liq:0,col:"#e2c48a",max:200}];
+const COLS=["#e4002b","#1f6fd1","#1a8a4f","#d17a00","#6d3fc2","#c2187a","#2f7d3a","#8a5a12"];
+$("ss").innerHTML=STOF.map((s,i)=>`<option value="${i}">${s.n} (c = ${s.c} J/(kg·K))</option>`).join("");
+let mode="dom",run=false,T=20,Q=0,cur=[],runs=[],rows=[],stopped="";
+const S=()=>STOF[+$("ss").value],m=()=>+$("sm").value,P=()=>+$("sp").value;
+function reset(){if(cur.length>1&&Q>0)runs.push({pts:cur,lab:`${S().n}, ${fmt(m(),1)} kg`,col:COLS[runs.length%COLS.length]});if(runs.length>6)runs.shift();
+  run=false;T=20;Q=0;cur=[[0,20]];stopped="";$("go").textContent="▶ Verwarmen";$("go").disabled=false}
+function step(dt){if(!run)return;const s=S();Q+=P()*dt*10;T=20+Q/(s.c*m()); // 10× versneld
+  if(T>=s.max){T=s.max;Q=(T-20)*s.c*m();run=false;stopped=`Gestopt bij ${s.max} °C`+(s.n.startsWith("ethanol")?" (ethanol kookt bij 78 °C)":"");$("go").disabled=true}
+  cur.push([Q,T])}
+function draw(){
+  const s=S();let o="";
+  // opstelling
+  o+=`<rect x="0" y="300" width="720" height="10" fill="#8a6a3a"/>`;
+  if(s.liq){const bx=120,by=120,bw=170,bh=180,lv=bh*(.35+m()*.55);
+    o+=`<rect x="${bx}" y="${by+bh-lv}" width="${bw}" height="${lv}" fill="${s.col}" opacity=".8"/><path d="M${bx} ${by} V${by+bh} H${bx+bw} V${by}" fill="none" stroke="#5d636b" stroke-width="4"/>`;
+    o+=`<path d="M${bx+40} 70 V${by+bh-30} q0 18 18 18 h40 q18 0 18 -18 V70" fill="none" stroke="${run?"#e4002b":"#5d636b"}" stroke-width="7"/><rect x="${bx+28}" y="50" width="104" height="22" rx="5" fill="#2c3036"/><text x="${bx+80}" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${P()} W</text>`;
+    o+=`<rect x="${bx+bw-30}" y="60" width="10" height="${by+bh-70}" rx="5" fill="#fff" stroke="#5d636b"/><rect x="${bx+bw-28}" y="${by+bh-10-(T-10)/110*(bh+40)}" width="6" height="${(T-10)/110*(bh+40)}" fill="#e4002b"/>`}
+  else{const bx=150,bw=110*Math.cbrt(m()/0.5),bh=70*Math.cbrt(m()/0.5);
+    o+=`<rect x="110" y="270" width="200" height="30" rx="6" fill="#3c4148"/><rect x="120" y="264" width="180" height="8" rx="3" fill="${run?"#e4002b":"#8a96a6"}"/><text x="210" y="290" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">kookplaat ${P()} W</text>`;
+    o+=`<rect x="${210-bw/2}" y="${264-bh}" width="${bw}" height="${bh}" rx="4" fill="${s.col}" stroke="#444" stroke-width="2"/><circle cx="210" cy="${264-bh/2}" r="5" fill="#e4002b"/><line x1="210" y1="${264-bh/2}" x2="270" y2="140" stroke="#5d636b" stroke-width="2"/>`}
+  o+=`<g font-size="15" font-weight="700"><text x="340" y="130">${s.n}, m = ${fmt(m(),1)} kg</text><text x="340" y="160" fill="#e4002b">θ = ${fmt(T,1)} °C</text><text x="340" y="190" fill="#d17a00">Q = ${fmt(Q,0)} J</text>${stopped?`<text x="340" y="220" fill="#5d636b" font-weight="400">${stopped}</text>`:""}</g>`;
+  // grafiek θ(Q)
+  const GX=30,GY=350,GW=670,GH=200,all=runs.flatMap(r=>r.pts).concat(cur),qm=Math.max(50000,...all.map(p=>p[0]))*1.05,tmx=Math.max(100,...all.map(p=>p[1]))+10,X=q=>GX+50+q/qm*(GW-70),Y=t=>GY+GH-(t-0)/tmx*GH;
+  o+=`<rect x="${GX}" y="${GY-30}" width="${GW}" height="${GH+66}" rx="8" fill="#fff" stroke="#dde1e6"/><text x="${GX+10}" y="${GY-10}" font-size="13" font-weight="700">θ <tspan font-weight="400" fill="#5d636b">(°C)</tspan></text>`;
+  const ts=tmx>150?50:20;for(let t=0;t<=tmx;t+=ts)o+=`<line x1="${GX+50}" x2="${GX+GW-20}" y1="${Y(t)}" y2="${Y(t)}" stroke="#eef1f4"/><text x="${GX+45}" y="${Y(t)+4}" text-anchor="end" font-size="10" fill="#5d636b">${t}</text>`;
+  const qs=qm>400000?100000:qm>150000?50000:qm>60000?20000:10000;for(let q=0;q<=qm;q+=qs)o+=`<text x="${X(q)}" y="${GY+GH+14}" text-anchor="middle" font-size="10" fill="#5d636b">${q/1000}</text>`;
+  o+=`<line x1="${GX+50}" x2="${GX+50}" y1="${GY}" y2="${GY+GH}" stroke="#15171a"/><line x1="${GX+50}" x2="${GX+GW-20}" y1="${GY+GH}" y2="${GY+GH}" stroke="#15171a"/><text x="${GX+GW-20}" y="${GY+GH+30}" text-anchor="end" font-size="11" fill="#5d636b">Q (kJ)</text>`;
+  runs.forEach((r,i)=>{o+=`<polyline points="${r.pts.filter((p,k)=>k%4==0||k==r.pts.length-1).map(p=>`${X(p[0])},${Y(p[1])}`).join(" ")}" fill="none" stroke="${r.col}" stroke-width="2" opacity=".75"/><text x="${GX+60}" y="${GY+14+i*15}" font-size="11" fill="${r.col}">— ${r.lab}</text>`});
+  o+=`<polyline points="${cur.filter((p,k)=>k%3==0||k==cur.length-1).map(p=>`${X(p[0])},${Y(p[1])}`).join(" ")}" fill="none" stroke="#15171a" stroke-width="3"/><text x="${GX+GW-30}" y="${GY+14}" text-anchor="end" font-size="11" font-weight="700">— huidige meting: ${s.n}, ${fmt(m(),1)} kg</text>`;
+  $("svg").innerHTML=o;
+  $("read").innerHTML=`<small>temperatuur</small><b>θ = ${fmt(T,1)} °C</b><small>temperatuurstijging</small><b>ΔT = ${fmt(T-20,1)} K</b><small>toegevoerde warmte</small><b style="color:#d17a00">Q = ${fmt(Q,0)} J</b>`;
+  $("om").textContent=fmt(m(),1)+" kg";$("op").textContent=P()+" W";}
+/* ---------- zand en water ---------- */
+let zt=6,zrun=false,TS=15,TWa=15,zh=[];
+function sun(h){return Math.max(0,Math.sin((h-6)/12*Math.PI))}
+function zstep(dt){if(!zrun)return;const dh=dt*1.2;for(let i=0;i<10;i++){const h=dh/10,s=sun(zt),k=.25;
+  TS+=(7*s-k*(TS-14))*h*4186/800/5.2;TWa+=(7*s-k*(TWa-14))*h/5.2;zt+=h}
+  if(!zh.length||zt-zh[zh.length-1][0]>.1)zh.push([zt,TS,TWa]);if(zt>=6+48){zrun=false;$("zgo").textContent="▶ Start";$("zgo").disabled=true}}
+function zdraw(){
+  const h=zt%24,day=sun(zt)>0;let o="";
+  o+=`<rect x="0" y="0" width="720" height="330" fill="${day?"#bfe0f5":"#1c2638"}"/>`;
+  const sx=60+((zt-6)%24)/12*600;if(day)o+=`<circle cx="${sx}" cy="${170-sun(zt)*110}" r="26" fill="#ffcc33"/>`;else o+=`<circle cx="${560}" cy="70" r="20" fill="#e8e8f0"/>`;
+  o+=`<rect x="0" y="250" width="360" height="80" fill="#e2c48a"/><rect x="360" y="262" width="360" height="68" fill="#3f86c9"/>`;
+  o+=`<text x="180" y="300" text-anchor="middle" font-size="16" font-weight="700" fill="#5a4210">zand: ${fmt(TS,1)} °C</text><text x="540" y="305" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">water: ${fmt(TWa,1)} °C</text>`;
+  // wind: lucht stroomt aan de grond van koud naar warm
+  const d=TS-TWa,wcol=day?"#15171a":"#fff";
+  if(Math.abs(d)>.4){const dir=d>0?-1:1,y=225;o+=`<g stroke="${wcol}" stroke-width="3" fill="none" opacity=".85"><path d="M${360-dir*120} ${y} H${360+dir*120}"/><path d="M${360+dir*120} ${y} l${-dir*12} -7 M${360+dir*120} ${y} l${-dir*12} 7"/>
+    <path d="M${360+dir*170} ${y-10} V120"/><path d="M${360+dir*170} 120 l-7 12 M${360+dir*170} 120 l7 12"/><path d="M${360+dir*120} 100 H${360-dir*120}" stroke-dasharray="8 6"/><path d="M${360-dir*170} 120 V${y-10}"/><path d="M${360-dir*170} ${y-10} l-7 -12 M${360-dir*170} ${y-10} l7 -12"/></g>
+    <text x="360" y="${y+20}" text-anchor="middle" font-size="15" font-weight="700" fill="${wcol}">${d>0?"zeewind":"landwind"}</text>`}
+  o+=`<text x="16" y="28" font-size="15" font-weight="700" fill="${day?"#15171a":"#fff"}">${String(Math.floor(h)).padStart(2,"0")}h${String(Math.floor((h%1)*60)).padStart(2,"0")} ${day?"(dag)":"(nacht)"}</text>`;
+  // grafiek
+  const GX=30,GY=380,GW=670,GH=170,X=hh=>GX+50+(hh-6)/48*(GW-70),Y=t=>GY+GH-(t-5)/35*GH;
+  o+=`<rect x="${GX}" y="${GY-30}" width="${GW}" height="${GH+66}" rx="8" fill="#fff" stroke="#dde1e6"/><text x="${GX+10}" y="${GY-10}" font-size="13" font-weight="700">θ <tspan font-weight="400" fill="#5d636b">(°C)</tspan></text>`;
+  for(let t=5;t<=40;t+=5)o+=`<line x1="${GX+50}" x2="${GX+GW-20}" y1="${Y(t)}" y2="${Y(t)}" stroke="#eef1f4"/><text x="${GX+45}" y="${Y(t)+4}" text-anchor="end" font-size="10" fill="#5d636b">${t}</text>`;
+  for(let hh=6;hh<=54;hh+=6)o+=`<text x="${X(hh)}" y="${GY+GH+14}" text-anchor="middle" font-size="10" fill="#5d636b">${hh%24}h</text>`;
+  o+=`<line x1="${GX+50}" x2="${GX+50}" y1="${GY}" y2="${GY+GH}" stroke="#15171a"/><line x1="${GX+50}" x2="${GX+GW-20}" y1="${GY+GH}" y2="${GY+GH}" stroke="#15171a"/>`;
+  if(zh.length>1){o+=`<polyline points="${zh.map(p=>`${X(p[0])},${Y(p[1])}`).join(" ")}" fill="none" stroke="#b5891a" stroke-width="3"/><polyline points="${zh.map(p=>`${X(p[0])},${Y(p[2])}`).join(" ")}" fill="none" stroke="#1f6fd1" stroke-width="3"/>`}
+  o+=`<text x="${GX+60}" y="${GY+12}" font-size="12" font-weight="700" fill="#b5891a">— zand</text><text x="${GX+130}" y="${GY+12}" font-size="12" font-weight="700" fill="#1f6fd1">— water</text>`;
+  $("svg").innerHTML=o;
+  $("read").innerHTML=`<small>zand</small><b style="color:#b5891a">θ = ${fmt(TS,1)} °C</b><small>water</small><b style="color:#1f6fd1">θ = ${fmt(TWa,1)} °C</b><span class="kind">${Math.abs(TS-TWa)<.4?"Zand en water zijn ongeveer even warm.":TS>TWa?"Het zand is warmer: de lucht erboven stijgt, koelere lucht van boven de zee stroomt aan (zeewind).":"Het water is warmer: de lucht boven de zee stijgt, lucht van het land stroomt naar de zee (landwind)."}</span>`;
+  $("znote").innerHTML=`Zand heeft een veel kleinere specifieke warmtecapaciteit dan water. Met dezelfde warmte warmt zand dus sneller op, maar het koelt ook sneller af. Daardoor is het aan zee overdag koeler en 's nachts warmer dan in het binnenland.`}
+function rT(){$("tb").innerHTML=rows.length?rows.map(r=>`<tr><td class="l">${r.n}</td><td>${fmt(r.m,1)}</td><td>${fmt(r.Q,0)}</td><td>${fmt(r.dT,1)}</td><td>${fmt(r.Q/r.dT,0)}</td><td>${fmt(r.Q/(r.m*r.dT),0)} J/(kg·K)</td></tr>`).join(""):`<tr class="empty"><td colspan="6">Verwarm en noteer je metingen.</td></tr>`}
+let last=0;function loop(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(mode=="dom"){step(dt);draw()}else{zstep(dt);zdraw()}requestAnimationFrame(loop)}
+function setMode(m2){mode=m2;document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode==m2));$("pd").hidden=m2!="dom";$("pz").hidden=m2!="zee";
+  $("title").textContent=m2=="dom"?"Opwarmen: Q = c · m · ΔT":"Zand en water in de zon";$("sub").textContent=m2=="dom"?"Hoeveel warmte is nodig om een stof op te warmen?":"Waarom waait er overdag een zeewind?"}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(b)setMode(b.dataset.mode)});
+$("go").onclick=()=>{run=!run;$("go").textContent=run?"❚❚ Pauze":"▶ Verder"};
+$("reset").onclick=reset;$("clr").onclick=()=>{runs=[];rows=[];cur=[[0,20]];reset();rT()};
+["ss","sm","sp"].forEach(id=>$(id).addEventListener("input",()=>{if(Q>0)reset();else{run=false;$("go").textContent="▶ Verwarmen";$("go").disabled=false}}));
+$("note").onclick=()=>{if(Q>0){rows.push({n:S().n,m:m(),Q,dT:T-20});rT()}};
+$("zgo").onclick=()=>{zrun=!zrun;$("zgo").textContent=zrun?"❚❚ Pauze":"▶ Verder"};
+$("zreset").onclick=()=>{zt=6;TS=15;TWa=15;zh=[];zrun=false;$("zgo").textContent="▶ Start";$("zgo").disabled=false};
+rT();reset();setMode("dom");requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

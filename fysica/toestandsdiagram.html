@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Druk, kooktemperatuur en toestandsdiagram</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: helder klaslabo, groot leesbaar op een beamer
+IDEA: water koken op verschillende hoogtes met dampbellen en de kooklijn; een sleepbaar punt in het p(T)-diagram met smelt-, kook- en sublimatielijn
+LAYOUT: proefopstelling links, bediening rechts; onder 760px gestapeld
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eef0f2);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dde1e6,#2d3238);--card:light-dark(#f4f6f8,#1b1e22);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);min-height:100vh}
+.scene{display:flex;flex-direction:column;background:linear-gradient(#eef3f6,#e3e9ee);min-height:620px}
+.hud{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 0}
+.box{background:rgba(255,255,255,.96);color:#15171a;border-radius:12px;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.place h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1}
+.place p{margin:4px 0 0;font-size:15px;max-width:30ch}
+.read{display:grid;grid-template-columns:auto auto;gap:0 12px;font-variant-numeric:tabular-nums;align-items:baseline}
+.read small{font-size:13px;color:#5d636b;text-align:right}
+.read b{font-size:clamp(15px,1.9vw,20px);white-space:nowrap}
+.read .kind{grid-column:1/-1;text-align:right;font-weight:700;font-size:15px;margin-top:2px;max-width:32ch;justify-self:end}
+.stage{position:relative;flex:1;min-height:460px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.panel{padding:20px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;gap:18px}
+.back{color:var(--mut);font-size:14px;text-decoration:none}.back:hover{color:var(--ink);text-decoration:underline}
+h2{font-size:17px;margin:0 0 8px}
+.row,.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.col{display:flex;flex-direction:column;gap:14px}
+button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer;touch-action:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 10px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.sl label{font-weight:700}
+.sl output{font-variant-numeric:tabular-nums;color:var(--mut)}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--red);height:32px}
+.hint{color:var(--mut);font-size:14px;margin:0}
+label.tg{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+label.tg input{width:22px;height:22px;accent-color:var(--red)}
+.note{background:var(--card);border-radius:12px;padding:10px 14px;font-size:15px}
+.calc{background:var(--card);border-radius:12px;padding:12px 14px;font-size:16px;font-variant-numeric:tabular-nums;line-height:1.7}
+.tblwrap{overflow-x:auto;max-height:340px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mut);font-weight:700;position:sticky;top:0;background:var(--bg)}
+td.l,th.l{text-align:left}
+.empty td{text-align:left;color:var(--mut);white-space:normal}
+@media(min-width:761px){.scene{position:sticky;top:0;height:100vh}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.hud{flex-wrap:wrap}.read b{white-space:normal}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="scene" aria-label="Druk en faseovergangen">
+    <div class="hud">
+      <div class="box place"><h1 id="title"></h1><p id="sub"></p></div>
+      <div class="box read" id="read" aria-live="polite"></div>
+    </div>
+    <div class="stage"><svg id="svg" viewBox="0 0 720 620" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Kookpot of p(T)-diagram"></svg></div>
+  </section>
+
+  <section class="panel">
+    <a class="back" href="../index.html">← Alle applets</a>
+    <div>
+      <h2>Welke proef?</h2>
+      <div class="row"><button data-mode="kook" aria-pressed="true">Koken op hoogte</button><button data-mode="diag" aria-pressed="false">Toestandsdiagram p(T)</button></div>
+    </div>
+    <div id="pk" class="col">
+      <div class="sl"><label for="sh">Waar kook je water?</label><span></span><select id="sh" style="grid-column:1/-1"></select></div>
+      <div class="row"><button class="primary" id="go">▶ Verwarmen</button><button id="reset">Opnieuw</button></div>
+      <div class="note">Er ontstaan dampbellen op de bodem. Is de <b>dampdruk in de bel</b> kleiner dan de druk op de bel (luchtdruk + hydrostatische druk), dan verdwijnt de bel. Pas als de maximale dampdruk gelijk is aan de luchtdruk, groeien de bellen tot aan het oppervlak: het water <b>kookt</b>. Hoe lager de luchtdruk, hoe lager de kooktemperatuur.</div>
+      <div class="tblwrap"><table><thead><tr><th>hoogte (m)</th><th>luchtdruk (hPa)</th><th>kookpunt (°C)</th></tr></thead><tbody id="tb"></tbody></table></div>
+    </div>
+    <div id="pd" class="col" hidden>
+      <div class="row"><button data-sub="water" aria-pressed="true">Water</button><button data-sub="meest" aria-pressed="false">De meeste andere stoffen</button></div>
+      <p class="hint">Sleep het punt door het diagram, of kies een faseovergang. Het diagram is niet op schaal.</p>
+      <div><h2>Faseovergangen</h2><div class="chips" id="procs"></div></div>
+      <label class="tg"><input type="checkbox" id="tLab" checked> Namen van de lijnen tonen</label>
+      <div class="note">Op de <b>smeltlijn</b> zijn vast en vloeibaar samen in evenwicht, op de <b>kooklijn</b> (maximale dampdruklijn) vloeistof en damp, op de <b>sublimatielijn</b> vast en damp. In het <b>tripelpunt T</b> bestaan de drie fasen samen. Boven de <b>kritische temperatuur</b> (punt K) kan een gas, hoe groot de druk ook is, niet meer vloeibaar worden: daaronder spreken we van een <b>damp</b>.</div>
+    </div>
+  </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=(x,n=1)=>(Math.abs(x)<5e-10?0:x).toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
+/* ---------- koken op hoogte (tabel uit de cursus) ---------- */
+const H=[[0,1013,100.0,"zeeniveau"],[680,933,97.7,""],[1270,866,95.7,""],[1920,800,93.5,""],[2610,733,91.2,""],[4810,565,84.5,"top van de Mont Blanc"],[6250,467,79.7,""],[8950,333,71.6,""]];
+$("sh").innerHTML=H.map((h,i)=>`<option value="${i}">${h[0]} m${h[3]?" ("+h[3]+")":""}: ${h[1]} hPa</option>`).join("");
+$("tb").innerHTML=H.map(h=>`<tr><td>${h[0]}</td><td>${h[1]}</td><td>${fmt(h[2],1)}</td></tr>`).join("");
+// maximale dampdruk van water (Antoine-vergelijking), in hPa
+const pd=T=>Math.pow(10,8.07131-1730.63/(233.426+T))*1.33322;
+let mode="kook",run=false,T=20,bub=[],tk=0;
+const row=()=>H[+$("sh").value];
+function kReset(){run=false;T=20;bub=[];$("go").textContent="▶ Verwarmen"}
+function kStep(dt){if(!run)return;const Tb=row()[2];tk+=dt;
+  if(T<Tb)T=Math.min(Tb,T+dt*6);
+  const pl=row()[1],pdT=pd(T);
+  if(T>55&&Math.random()<dt*(T-50)/8)bub.push({x:.1+Math.random()*.8,y:1,r:2,up:pdT>=pl*.995});
+  for(const b of bub){if(b.up){b.y-=dt*.55;b.r=Math.min(14,b.r+dt*14)}else{b.age=(b.age||0)+dt;b.r+=b.age<.3?dt*14:-dt*16}}
+  bub=bub.filter(b=>b.y>0.05&&b.r>.5)}
+function kDraw(){const r=row(),pl=r[1],pdT=pd(T),boil=T>=r[2]-1e-9;let o="";
+  // berg
+  o+=`<path d="M0 300 L120 ${280-r[0]/40} L240 300Z" fill="#a9c3d6"/><text x="120" y="${270-r[0]/40}" text-anchor="middle" font-size="13" font-weight="700">${r[0]} m</text>`;
+  // pot
+  const px=280,py=120,pw=260,ph=170;o+=`<rect x="${px}" y="${py+30}" width="${pw}" height="${ph-30}" fill="#7db7ea"/><path d="M${px} ${py} V${py+ph} H${px+pw} V${py}" fill="none" stroke="#5d636b" stroke-width="5"/><rect x="${px-10}" y="${py+ph+4}" width="${pw+20}" height="16" rx="4" fill="${run?"#e4002b":"#3c4148"}"/>`;
+  for(const b of bub)o+=`<circle cx="${px+b.x*pw}" cy="${py+30+b.y*(ph-38)}" r="${b.r}" fill="#fff" fill-opacity=".5" stroke="#fff" stroke-width="1.5"/>`;
+  if(boil&&run)for(let i=0;i<5;i++)o+=`<path d="M${px+40+i*45} ${py+20} q -10 -20 0 -40 q 10 -20 0 -40" fill="none" stroke="#c4cad1" stroke-width="5" opacity=".6"/>`;
+  o+=`<rect x="${px+pw-30}" y="${py-60}" width="10" height="${ph+40}" rx="5" fill="#fff" stroke="#5d636b"/><rect x="${px+pw-28}" y="${py+ph-20-(T/110)*(ph+20)}" width="6" height="${(T/110)*(ph+20)}" fill="#e4002b"/><text x="${px+pw+4}" y="${py-40}" font-size="15" font-weight="700" fill="#e4002b">${fmt(T,1)} °C</text>`;
+  // drukken
+  o+=`<g font-size="14"><text x="40" y="350" font-weight="700">luchtdruk: ${pl} hPa</text><rect x="40" y="358" width="${pl/1013*250}" height="14" fill="#5d636b"/><text x="40" y="395" font-weight="700" fill="#1f6fd1">maximale dampdruk bij ${fmt(T,1)} °C: ${fmt(pdT,0)} hPa</text><rect x="40" y="403" width="${Math.min(300,pdT/1013*250)}" height="14" fill="#1f6fd1"/></g>`;
+  // kooklijn
+  const GX=380,GY=340,GW=320,GH=200,X=t=>GX+40+(t-60)/45*(GW-55),Y=p=>GY+GH-p/1100*GH;
+  o+=`<rect x="${GX}" y="${GY-26}" width="${GW}" height="${GH+60}" rx="8" fill="#fff" stroke="#dde1e6"/><text x="${GX+8}" y="${GY-8}" font-size="13" font-weight="700">p <tspan font-weight="400" fill="#5d636b">(hPa) — kooklijn van water</tspan></text>`;
+  for(let p=0;p<=1000;p+=200)o+=`<line x1="${GX+40}" x2="${GX+GW-15}" y1="${Y(p)}" y2="${Y(p)}" stroke="#eef1f4"/><text x="${GX+36}" y="${Y(p)+4}" text-anchor="end" font-size="10" fill="#5d636b">${p}</text>`;
+  for(let t=60;t<=105;t+=10)o+=`<text x="${X(t)}" y="${GY+GH+14}" text-anchor="middle" font-size="10" fill="#5d636b">${t}</text>`;
+  o+=`<text x="${GX+GW-15}" y="${GY+GH+28}" text-anchor="end" font-size="10" fill="#5d636b">θ (°C)</text>`;
+  let d="";for(let t=60;t<=105;t+=1)d+=(t==60?"M":"L")+X(t)+" "+Y(pd(t));o+=`<path d="${d}" fill="none" stroke="#1f6fd1" stroke-width="2.6"/>`;
+  o+=`<line x1="${GX+40}" x2="${GX+GW-15}" y1="${Y(pl)}" y2="${Y(pl)}" stroke="#5d636b" stroke-dasharray="6 4"/><text x="${GX+44}" y="${Y(pl)-5}" font-size="11" fill="#5d636b">luchtdruk</text>`;
+  o+=`<circle cx="${X(r[2])}" cy="${Y(pl)}" r="6" fill="none" stroke="#e4002b" stroke-width="2.5"/><text x="${X(r[2])+8}" y="${Y(pl)+16}" font-size="11" font-weight="700" fill="#e4002b">kookpunt ${fmt(r[2],1)} °C</text>`;
+  if(T>=60)o+=`<circle cx="${X(T)}" cy="${Y(pdT)}" r="5" fill="#1f6fd1"/>`;
+  $("svg").innerHTML=o;
+  $("read").innerHTML=`<small>hoogte</small><b>${r[0]} m</b><small>luchtdruk</small><b>${pl} hPa</b><small>temperatuur water</small><b style="color:#e4002b">θ = ${fmt(T,1)} °C</b><span class="kind" style="color:${boil?"#e4002b":"#1f6fd1"}">${boil?`Het water kookt bij ${fmt(r[2],1)} °C: de maximale dampdruk is gelijk aan de luchtdruk. De temperatuur stijgt niet meer.`:T>55?"Dampbellen ontstaan op de bodem maar verdwijnen weer: de dampdruk is kleiner dan de druk op de bel.":"Het water warmt op."}</span>`}
+/* ---------- toestandsdiagram (schematisch) ---------- */
+let sub="water",pt={x:.5,y:.55},drag=false,anim=null;
+const DX0=90,DY0=90,DW=560,DH=420,PX=x=>DX0+x*DW,PY=y=>DY0+DH-y*DH;
+const TP={x:.3,y:.22},KP={x:.82,y:.8};
+const kook=x=>TP.y*Math.exp(Math.log(KP.y/TP.y)/(KP.x-TP.x)*(x-TP.x));
+const subl=x=>TP.y*Math.exp(9*(x-TP.x));
+const smeltX=y=>TP.x+(sub=="water"?-.07:.09)*(y-TP.y)/(1-TP.y);
+function phase(x,y){if(y>=TP.y&&x<smeltX(y))return "vast";if(y<TP.y&&x<TP.x&&y>subl(x))return "vast";
+  if(x>KP.x)return y>KP.y?"gas (boven de kritische temperatuur en druk)":"gas";
+  if(y>=TP.y&&y>kook(x))return "vloeibaar";return "damp"}
+function onLine(x,y){const e=.018;if(y>=TP.y&&Math.abs(x-smeltX(y))<e)return "op de smeltlijn: vast en vloeibaar samen";
+  if(x>=TP.x&&x<=KP.x&&Math.abs(y-kook(x))<e)return "op de kooklijn: vloeistof en damp samen";
+  if(x<TP.x&&Math.abs(y-subl(x))<e)return "op de sublimatielijn: vast en damp samen";return null}
+const PROCS=()=>[
+ {n:"isobaar smelten",a:{x:smeltX(.6)-.12,y:.6},b:{x:smeltX(.6)+.12,y:.6}},
+ {n:"isotherm smelten",a:sub=="water"?{x:smeltX(.45)-.012,y:.3}:{x:smeltX(.45)+.02,y:.95},b:sub=="water"?{x:smeltX(.45)-.012,y:.95}:{x:smeltX(.45)+.02,y:.3}},
+ {n:"isochoor smelten",a:{x:smeltX(.5)-.1,y:.4},b:{x:smeltX(.5)+.08,y:.62}},
+ {n:"isobaar koken",a:{x:.45,y:kook(.6)},b:{x:.75,y:kook(.6)}},
+ {n:"isotherm verdampen",a:{x:.6,y:kook(.6)+.18},b:{x:.6,y:kook(.6)-.15}},
+ {n:"isochoor verdampen",a:{x:.5,y:kook(.6)+.12},b:{x:.7,y:kook(.6)-.05}},
+ {n:"sublimeren",a:{x:.12,y:.08},b:{x:.27,y:.08}}];
+function renderProcs(){$("procs").innerHTML=PROCS().map((p,i)=>`<button data-pr="${i}">${p.n}</button>`).join("")}
+function dStep(dt){if(anim){anim.f=Math.min(1,anim.f+dt*.35);pt={x:anim.a.x+(anim.b.x-anim.a.x)*anim.f,y:anim.a.y+(anim.b.y-anim.a.y)*anim.f}}}
+function dDraw(){let o="";
+  // gebieden kleuren
+  let vast=`M${PX(0)} ${PY(1)}`;for(let y=1;y>=TP.y;y-=.02)vast+=` L${PX(smeltX(y))} ${PY(y)}`;for(let x=TP.x;x>=0;x-=.01)vast+=` L${PX(x)} ${PY(subl(x))}`;vast+=` L${PX(0)} ${PY(0)}Z`;
+  let vl=`M${PX(smeltX(1))} ${PY(1)}`;for(let y=1;y>=TP.y;y-=.02)vl+=` L${PX(smeltX(y))} ${PY(y)}`;for(let x=TP.x;x<=KP.x;x+=.01)vl+=` L${PX(x)} ${PY(kook(x))}`;vl+=` L${PX(KP.x)} ${PY(1)}Z`;
+  o+=`<rect x="${DX0}" y="${DY0}" width="${DW}" height="${DH}" fill="#fff3e0"/><path d="${vast}" fill="#dbe9f7"/><path d="${vl}" fill="#cfe8d4"/>`;
+  o+=`<line x1="${PX(KP.x)}" x2="${PX(KP.x)}" y1="${PY(0)}" y2="${PY(1)}" stroke="#8a96a6" stroke-dasharray="5 5"/><text x="${PX(KP.x)+4}" y="${PY(.02)}" font-size="11" fill="#5d636b">T<tspan font-size="8" dy="3">k</tspan></text>`;
+  // lijnen
+  let sm="";for(let y=TP.y;y<=1;y+=.02)sm+=(y==TP.y?"M":"L")+PX(smeltX(y))+" "+PY(y);
+  let kk="";for(let x=TP.x;x<=KP.x+1e-9;x+=.01)kk+=(x==TP.x?"M":"L")+PX(x)+" "+PY(kook(x));
+  let sb="";for(let x=.02;x<=TP.x+1e-9;x+=.01)sb+=(x==.02?"M":"L")+PX(x)+" "+PY(subl(x));
+  o+=`<path d="${sm}" fill="none" stroke="#1f6fd1" stroke-width="3.5"/><path d="${kk}" fill="none" stroke="#e4002b" stroke-width="3.5"/><path d="${sb}" fill="none" stroke="#6d3fc2" stroke-width="3.5"/>`;
+  if($("tLab").checked)o+=`<g font-size="13" font-weight="700"><text x="${PX(smeltX(.9))+(sub=="water"?-80:8)}" y="${PY(.9)}" fill="#1f6fd1">smeltlijn</text><text x="${PX(.62)+8}" y="${PY(kook(.62))+18}" fill="#e4002b">kooklijn</text><text x="${PX(.12)}" y="${PY(subl(.18))+26}" fill="#6d3fc2">sublimatielijn</text></g>`;
+  o+=`<g font-size="20" font-weight="700" fill="#5d636b" opacity=".75"><text x="${PX(.1)}" y="${PY(.7)}">vast</text><text x="${PX(.5)}" y="${PY(.75)}">vloeibaar</text><text x="${PX(.55)}" y="${PY(.12)}">damp</text><text x="${PX(.88)}" y="${PY(.45)}">gas</text></g>`;
+  o+=`<circle cx="${PX(TP.x)}" cy="${PY(TP.y)}" r="6" fill="#15171a"/><text x="${PX(TP.x)+8}" y="${PY(TP.y)+18}" font-size="13" font-weight="700">T</text><circle cx="${PX(KP.x)}" cy="${PY(KP.y)}" r="6" fill="#15171a"/><text x="${PX(KP.x)+8}" y="${PY(KP.y)-6}" font-size="13" font-weight="700">K</text>`;
+  if(sub=="water")o+=`<text x="${PX(TP.x)+22}" y="${PY(TP.y)+18}" font-size="11" fill="#5d636b">(0,01 °C; 6,1 hPa)</text><text x="${PX(KP.x)+22}" y="${PY(KP.y)-6}" font-size="11" fill="#5d636b">(374 °C; 221 bar)</text>`;
+  // assen
+  o+=`<line x1="${DX0}" x2="${DX0}" y1="${DY0-10}" y2="${DY0+DH}" stroke="#15171a" stroke-width="2"/><line x1="${DX0}" x2="${DX0+DW+10}" y1="${DY0+DH}" y2="${DY0+DH}" stroke="#15171a" stroke-width="2"/><text x="${DX0-10}" y="${DY0-16}" font-size="15" font-weight="700">p</text><text x="${DX0+DW+10}" y="${DY0+DH+24}" text-anchor="end" font-size="15" font-weight="700">T</text>`;
+  if(anim)o+=`<line x1="${PX(anim.a.x)}" y1="${PY(anim.a.y)}" x2="${PX(anim.b.x)}" y2="${PY(anim.b.y)}" stroke="#15171a" stroke-width="2.5" stroke-dasharray="7 5"/><path d="M${PX(anim.b.x)} ${PY(anim.b.y)} l-0 0" />`;
+  o+=`<circle data-pt cx="${PX(pt.x)}" cy="${PY(pt.y)}" r="13" fill="#e4002b" fill-opacity=".25" stroke="#e4002b" stroke-width="3" style="cursor:grab"/><circle cx="${PX(pt.x)}" cy="${PY(pt.y)}" r="4" fill="#e4002b"/>`;
+  $("svg").innerHTML=o;
+  const ol=onLine(pt.x,pt.y),ph=phase(pt.x,pt.y);
+  $("read").innerHTML=`<small>toestand</small><b>${ol?ol.split(":")[0]:ph}</b><span class="kind" style="color:#1f6fd1">${ol?ol.split(": ")[1][0].toUpperCase()+ol.split(": ")[1].slice(1)+" in evenwicht.":anim?anim.n:""}</span>`}
+/* ---------- algemeen ---------- */
+let last=0;function loop(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(mode=="kook"){kStep(dt);kDraw()}else{dStep(dt);dDraw()}requestAnimationFrame(loop)}
+function setMode(m){mode=m;document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode==m));$("pk").hidden=m!="kook";$("pd").hidden=m!="diag";
+  $("title").textContent=m=="kook"?"Druk en kooktemperatuur":"Toestandsdiagram";$("sub").textContent=m=="kook"?"Kook water op verschillende hoogtes.":sub=="water"?"Water: de smeltlijn helt naar links.":"De meeste stoffen: de smeltlijn helt naar rechts."}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.mode)setMode(b.dataset.mode);
+  if(b.dataset.sub){sub=b.dataset.sub;document.querySelectorAll("[data-sub]").forEach(x=>x.setAttribute("aria-pressed",x==b));anim=null;renderProcs();setMode("diag")}
+  if(b.dataset.pr!=null){const p=PROCS()[+b.dataset.pr];anim={...p,f:0}}});
+$("go").onclick=()=>{run=!run;$("go").textContent=run?"❚❚ Pauze":"▶ Verder"};$("reset").onclick=kReset;$("sh").addEventListener("input",kReset);
+const svg=$("svg"),sp=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return {x:Math.max(0,Math.min(1,(q.x-DX0)/DW)),y:Math.max(0,Math.min(1,(DY0+DH-q.y)/DH))}};
+svg.addEventListener("pointerdown",e=>{if(mode!="diag")return;const q=sp(e);if(Math.hypot((q.x-pt.x)*DW,(q.y-pt.y)*DH)>30&&!e.target.closest("[data-pt]")){pt=q;anim=null;return}drag=true;anim=null;svg.setPointerCapture(e.pointerId)});
+svg.addEventListener("pointermove",e=>{if(drag)pt=sp(e)});["pointerup","pointercancel"].forEach(t=>svg.addEventListener(t,()=>drag=false));
+renderProcs();kReset();setMode("kook");requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
