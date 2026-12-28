@@ -155,9 +155,9 @@ function draw(){
   o+=`<line x1="0" x2="960" y1="${AY}" y2="${AY}" stroke="#15171a" stroke-width="1.5"/>`;
   if(lab)o+=`<text x="950" y="${AY-8}" text-anchor="end" font-size="14" fill="#5d636b">hoofdas</text>`;
   o+=`<line x1="${LX}" x2="${LX}" y1="0" y2="600" stroke="#8a96a6" stroke-dasharray="4 6"/>`;
-  const Hl=8.5*K,bu=170/f,ed=4+70/f;
+  const Hl=8.5*K,kr=(7-f)/4.5,bu=2*(5+kr*50),ed=7+kr*40,cc=6-ed;
   o+=lens=="bol"?`<path d="M${LX} ${AY-Hl} Q ${LX+bu} ${AY} ${LX} ${AY+Hl} Q ${LX-bu} ${AY} ${LX} ${AY-Hl}Z" fill="#bfe3f7" fill-opacity=".65" stroke="#4d8fbf" stroke-width="2"/>`
-    :`<path d="M${LX-ed} ${AY-Hl} L${LX+ed} ${AY-Hl} Q ${LX+2-(ed-4)} ${AY} ${LX+ed} ${AY+Hl} L${LX-ed} ${AY+Hl} Q ${LX-2+(ed-4)} ${AY} ${LX-ed} ${AY-Hl}Z" fill="#bfe3f7" fill-opacity=".65" stroke="#4d8fbf" stroke-width="2"/>`;
+    :`<path d="M${LX-ed} ${AY-Hl} L${LX+ed} ${AY-Hl} Q ${LX+cc} ${AY} ${LX+ed} ${AY+Hl} L${LX-ed} ${AY+Hl} Q ${LX-cc} ${AY} ${LX-ed} ${AY-Hl}Z" fill="#bfe3f7" fill-opacity=".65" stroke="#4d8fbf" stroke-width="2"/>`;
   if(lab)o+=`<text x="${LX+8}" y="${AY-Hl-8}" font-size="14" font-weight="700" fill="#4d8fbf">${lens=="bol"?"bolle lens":"holle lens"}</text><circle cx="${LX}" cy="${AY}" r="3.5" fill="#15171a"/><text x="${LX+7}" y="${AY+18}" font-size="14" font-weight="700">O</text>`;
   // brandpunten
   const pts=[];if($("tF").checked)pts.push([-f,lens=="bol"?"F":"F'"],[f,lens=="bol"?"F'":"F"]);if($("t2F").checked)pts.push([-2*f,lens=="bol"?"2F":"2F'"],[2*f,lens=="bol"?"2F'":"2F"]);
