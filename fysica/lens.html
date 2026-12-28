@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Beeldvorming bij een lens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: helder klaslabo, groot leesbaar op een beamer
+IDEA: bolle of holle lens met een versleepbaar voorwerp (pijl of kaars): karakteristieke stralen, beeld en eigenschappen
+LAYOUT: proefopstelling links, bediening rechts; onder 760px gestapeld
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eef0f2);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dde1e6,#2d3238);--card:light-dark(#f4f6f8,#1b1e22);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);min-height:100vh}
+.scene{display:flex;flex-direction:column;background:linear-gradient(#eef3f6,#e3e9ee);min-height:620px}
+.hud{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 0}
+.box{background:rgba(255,255,255,.96);color:#15171a;border-radius:12px;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.place h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1}
+.place p{margin:4px 0 0;font-size:15px;max-width:30ch}
+.read{display:grid;grid-template-columns:auto auto;gap:0 12px;font-variant-numeric:tabular-nums;align-items:baseline}
+.read small{font-size:13px;color:#5d636b;text-align:right}
+.read b{font-size:clamp(15px,1.9vw,20px);white-space:nowrap}
+.read .kind{grid-column:1/-1;text-align:right;font-weight:700;font-size:15px;margin-top:2px;max-width:32ch;justify-self:end}
+.stage{position:relative;flex:1;min-height:460px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.panel{padding:20px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;gap:18px}
+.back{color:var(--mut);font-size:14px;text-decoration:none}.back:hover{color:var(--ink);text-decoration:underline}
+h2{font-size:17px;margin:0 0 8px}
+.row,.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.col{display:flex;flex-direction:column;gap:14px}
+button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;cursor:pointer;touch-action:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 10px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.sl label{font-weight:700}
+.sl output{font-variant-numeric:tabular-nums;color:var(--mut)}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--red);height:32px}
+.hint{color:var(--mut);font-size:14px;margin:0}
+label.tg{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+label.tg input{width:22px;height:22px;accent-color:var(--red)}
+.note{background:var(--card);border-radius:12px;padding:10px 14px;font-size:15px}
+.calc{background:var(--card);border-radius:12px;padding:12px 14px;font-size:16px;font-variant-numeric:tabular-nums;line-height:1.7}
+.tblwrap{overflow-x:auto;max-height:340px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mut);font-weight:700;position:sticky;top:0;background:var(--bg)}
+td.l,th.l{text-align:left}
+.empty td{text-align:left;color:var(--mut);white-space:normal}
+@media(min-width:761px){.scene{position:sticky;top:0;height:100vh}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.hud{flex-wrap:wrap}.read b{white-space:normal}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="scene" aria-label="Beeldvorming bij een lens">
+    <div class="hud">
+      <div class="box place"><h1>Beeldvorming bij een lens</h1><p id="sub">Sleep het voorwerp langs de hoofdas.</p></div>
+      <div class="box read" id="read" aria-live="polite"></div>
+    </div>
+    <div class="stage"><svg id="svg" viewBox="0 0 960 600" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Lens met voorwerp, karakteristieke stralen en beeld"></svg></div>
+  </section>
+
+  <section class="panel">
+    <a class="back" href="../index.html">← Alle applets</a>
+    <div>
+      <h2>Lens</h2>
+      <div class="row"><button data-lens="bol" aria-pressed="true">Bolle lens (convergent)</button><button data-lens="hol" aria-pressed="false">Holle lens (divergent)</button></div>
+    </div>
+    <div>
+      <h2>Voorwerp</h2>
+      <div class="row"><button data-obj="pijl" aria-pressed="true">Pijl</button><button data-obj="kaars" aria-pressed="false">Kaars</button></div>
+    </div>
+    <div id="presWrap">
+      <h2>Waar staat het voorwerp?</h2>
+      <div class="chips" id="pres"></div>
+    </div>
+    <div class="col">
+      <div class="sl"><label for="sv">Voorwerpsafstand v</label><output id="ov"></output><input type="range" id="sv" min="0.5" max="15.5" step="0.1" value="12"></div>
+      <div class="sl"><label for="sh">Grootte van het voorwerp V</label><output id="oh"></output><input type="range" id="sh" min="1" max="5" step="0.1" value="3"></div>
+      <div class="sl"><label for="sf">Brandpuntsafstand f</label><output id="of"></output><input type="range" id="sf" min="3" max="7" step="0.5" value="5"></div>
+    </div>
+    <div>
+      <h2>Karakteristieke stralen</h2>
+      <div class="col" style="gap:4px" id="rays"></div>
+    </div>
+    <div>
+      <h2>Tonen</h2>
+      <div class="row" style="gap:0 18px">
+        <label class="tg"><input type="checkbox" id="tB" checked> Beeld</label>
+        <label class="tg"><input type="checkbox" id="tF" checked> Brandpunten F en F'</label>
+        <label class="tg"><input type="checkbox" id="t2F" checked> 2F en 2F'</label>
+        <label class="tg"><input type="checkbox" id="tL" checked> Labels</label>
+        <label class="tg"><input type="checkbox" id="tA"> Afstanden v, b en f</label>
+        <label class="tg"><input type="checkbox" id="tE" checked> Eigenschappen van het beeld</label>
+      </div>
+    </div>
+    <div class="note" id="eig" aria-live="polite"></div>
+    <p class="hint">Tip: zet het beeld en de eigenschappen uit, laat de leerlingen de stralen voorspellen en zet ze daarna één voor één aan.</p>
+  </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=(x,n=1)=>(Math.abs(x)<5e-10?0:x).toLocaleString("nl-BE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:false});
+const LX=430,AY=300,K=26,XR=(960-LX)/K,XL=-LX/K;
+const P=(x,y)=>[LX+x*K,AY-y*K];
+const COL=["#e4002b","#1f6fd1","#1a8a4f"];
+let lens="bol",obj="pijl",show=[true,true,true];
+const V=id=>+$(id).value;
+const RAYTXT={bol:["Evenwijdig met de hoofdas → na breking door F'","Door F → na breking evenwijdig met de hoofdas","Door het optisch middelpunt O → gaat rechtdoor"],
+              hol:["Evenwijdig met de hoofdas → na breking alsof hij uit F' komt","Gericht naar F → na breking evenwijdig met de hoofdas","Door het optisch middelpunt O → gaat rechtdoor"]};
+function rayUI(){$("rays").innerHTML=RAYTXT[lens].map((t,i)=>`<label class="tg"><input type="checkbox" data-ray="${i}" ${show[i]?"checked":""} style="accent-color:${COL[i]}"><span><b style="color:${COL[i]}">Straal ${i+1}</b>: ${t}</span></label>`).join("")}
+const PRES=[["v > 2f",2.7],["v = 2f",2],["f < v < 2f",1.5],["v = f",1],["v < f",.6]];
+$("pres").innerHTML=PRES.map((p,i)=>`<button data-pre="${i}">${p[0]}</button>`).join("");
+function setV(v){const f=V("sf");v=Math.max(.5,Math.min(15.5,v));if(lens=="bol"){for(const s of [f,2*f])if(Math.abs(v-s)<.25)v=s}$("sv").value=Math.round(v*10)/10;if(lens=="bol")for(const s of [f,2*f])if(Math.abs(v-s)<.25)$("sv").value=s;draw()}
+function optics(){const f=V("sf"),v=V("sv"),h=V("sh"),fs=lens=="bol"?f:-f;
+  if(lens=="bol"&&Math.abs(v-f)<.02)return {f,v,h,fs,none:true};
+  const b=v*fs/(v-fs),m=-b/v;return {f,v,h,fs,b,m,hi:m*h,none:false}}
+function rays(O){const {v,h,f}=O,R=[];
+  if(lens=="bol"){
+    R.push({L:[0,h],d:[f,-h]});
+    if(Math.abs(v-f)>.02)R.push({L:[0,-h*f/(v-f)],d:[1,0],con:v<f?[[-f,0],[-v,h]]:null});else R.push(null);
+    R.push({L:[0,0],d:[v,-h]});
+  }else{
+    R.push({L:[0,h],d:[f,h],back:-f});
+    R.push({L:[0,h*f/(v+f)],d:[1,0],con:[[0,h*f/(v+f)],[f,0]]});
+    R.push({L:[0,0],d:[v,-h]});
+  }return R}
+function shape(H,dash){ // lokaal: basis in (0,0), top op (0,-H), px
+  if(obj=="pijl")return `<line x1="0" y1="0" x2="0" y2="${-H+12}" stroke="#15171a" stroke-width="5" vector-effect="non-scaling-stroke" ${dash?'stroke-dasharray="8 6"':""}/><polygon points="0,${-H} -9,${-H+16} 9,${-H+16}" fill="#15171a"/>`;
+  const w=.45*K,bh=.66*H,ft=H,fb=.74*H;
+  return `<rect x="${-1.1*K/1.3}" y="-6" width="${2.2*K/1.3}" height="6" rx="3" fill="#8a96a6"/>
+  <rect x="${-w}" y="${-bh}" width="${2*w}" height="${bh-6}" rx="3" fill="#f6e7c8" stroke="#b39461" stroke-width="2" vector-effect="non-scaling-stroke"/>
+  <rect x="${-w}" y="${-bh}" width="${2*w}" height="${Math.min(10,bh*.12)}" fill="#ead6ad"/>
+  <line x1="0" y1="${-bh}" x2="0" y2="${-fb}" stroke="#3c4148" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+  <path d="M0 ${-ft} C ${w*.9} ${-(fb+(ft-fb)*.45)}, ${w*.75} ${-fb+2}, 0 ${-fb+2} C ${-w*.75} ${-fb+2}, ${-w*.9} ${-(fb+(ft-fb)*.45)}, 0 ${-ft}Z" fill="#ffb21f" stroke="#e66a00" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+  <path d="M0 ${-(fb+(ft-fb)*.55)} C ${w*.35} ${-(fb+(ft-fb)*.3)}, ${w*.3} ${-fb+3}, 0 ${-fb+3} C ${-w*.3} ${-fb+3}, ${-w*.35} ${-(fb+(ft-fb)*.3)}, 0 ${-(fb+(ft-fb)*.55)}Z" fill="#fff3a6"/>`}
+function line(a,b,col,extra=""){const A=P(...a),B=P(...b);return `<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="${col}" ${extra}/>`}
+function arrowLine(a,b,col,i){const A=P(...a),B=P(...b),M=[(A[0]+B[0])/2,(A[1]+B[1])/2];return `<polyline points="${A} ${M} ${B}" fill="none" stroke="${col}" stroke-width="3" marker-mid="url(#ar${i})"/>`}
+function draw(){
+  const O=optics(),{f,v,h}=O;let o=`<defs><clipPath id="cp"><rect width="960" height="600"/></clipPath>${COL.map((c,i)=>`<marker id="ar${i}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="${c}"/></marker>`).join("")}</defs><g clip-path="url(#cp)">`;
+  const lab=$("tL").checked;
+  // hoofdas en lens
+  o+=`<line x1="0" x2="960" y1="${AY}" y2="${AY}" stroke="#15171a" stroke-width="1.5"/>`;
+  if(lab)o+=`<text x="950" y="${AY-8}" text-anchor="end" font-size="14" fill="#5d636b">hoofdas</text>`;
+  o+=`<line x1="${LX}" x2="${LX}" y1="0" y2="600" stroke="#8a96a6" stroke-dasharray="4 6"/>`;
+  const Hl=8.5*K;
+  o+=lens=="bol"?`<path d="M${LX} ${AY-Hl} Q ${LX+34} ${AY} ${LX} ${AY+Hl} Q ${LX-34} ${AY} ${LX} ${AY-Hl}Z" fill="#bfe3f7" fill-opacity=".65" stroke="#4d8fbf" stroke-width="2"/>`
+    :`<path d="M${LX-18} ${AY-Hl} L${LX+18} ${AY-Hl} Q ${LX+2} ${AY} ${LX+18} ${AY+Hl} L${LX-18} ${AY+Hl} Q ${LX-2} ${AY} ${LX-18} ${AY-Hl}Z" fill="#bfe3f7" fill-opacity=".65" stroke="#4d8fbf" stroke-width="2"/>`;
+  if(lab)o+=`<text x="${LX+8}" y="${AY-Hl-8}" font-size="14" font-weight="700" fill="#4d8fbf">${lens=="bol"?"bolle lens":"holle lens"}</text><circle cx="${LX}" cy="${AY}" r="3.5" fill="#15171a"/><text x="${LX+7}" y="${AY+18}" font-size="14" font-weight="700">O</text>`;
+  // brandpunten
+  const pts=[];if($("tF").checked)pts.push([-f,lens=="bol"?"F":"F'"],[f,lens=="bol"?"F'":"F"]);if($("t2F").checked)pts.push([-2*f,lens=="bol"?"2F":"2F'"],[2*f,lens=="bol"?"2F'":"2F"]);
+  for(const [x,n] of pts){const [px]=P(x,0),big=n.length<3;o+=`<circle cx="${px}" cy="${AY}" r="${big?6:5}" fill="${big?"#15171a":"#fff"}" stroke="#15171a" stroke-width="2"/>`;if(lab)o+=`<text x="${px}" y="${AY+24}" text-anchor="middle" font-size="16" font-weight="700">${n}</text>`}
+  // stralen
+  const R=rays(O),virt=!O.none&&O.b<0,top=[-v,h];
+  R.forEach((r,i)=>{if(!r||!show[i])return;const c=COL[i];
+    if(r.con)o+=line(r.con[0],r.con[1],c,`stroke-width="1.6" stroke-dasharray="3 5" opacity=".8"`);
+    o+=arrowLine(top,r.L,c,i);
+    const t=(XR+1-r.L[0])/r.d[0];o+=arrowLine(r.L,[r.L[0]+r.d[0]*t,r.L[1]+r.d[1]*t],c,i);
+    if(virt&&$("tB").checked||r.back!=null){const xb=Math.min(r.back??0,virt?O.b:0)-.4,tb=(xb-r.L[0])/r.d[0];o+=line(r.L,[r.L[0]+r.d[0]*tb,r.L[1]+r.d[1]*tb],c,`stroke-width="2" stroke-dasharray="7 6" opacity=".85"`)}});
+  // voorwerp
+  const [ox]=P(-v,0);o+=`<g transform="translate(${ox} ${AY})">${shape(h*K)}</g>`;
+  if(lab)o+=`<text x="${ox}" y="${AY-h*K-14}" text-anchor="middle" font-size="14" font-weight="700">voorwerp</text>`;
+  // beeld
+  let off=false;
+  if(!O.none&&$("tB").checked){const [ix]=P(O.b,0);off=O.b>XR-.3||O.b<XL+.3||Math.abs(O.hi)>11;
+    o+=`<g transform="translate(${ix} ${AY}) scale(${Math.min(4,Math.abs(O.m))} ${O.m})" opacity="${virt?.55:1}">${shape(h*K,virt)}</g>`;
+    const [qx,qy]=P(O.b,O.hi);o+=`<circle cx="${qx}" cy="${qy}" r="4.5" fill="#6d3fc2"/>`;
+    if(lab)o+=`<text x="${ix}" y="${O.hi>0?AY-O.hi*K-14:AY-O.hi*K+24}" text-anchor="middle" font-size="14" font-weight="700" fill="#6d3fc2">${virt?"virtueel beeld":"beeld"}</text>`}
+  // afstanden
+  if($("tA").checked){const dim=(x0,x1,y,txt,col,dash)=>{const [a]=P(x0,0),[b]=P(x1,0);return `<line x1="${a}" x2="${b}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="1.8" ${dash?'stroke-dasharray="6 4"':""}/><line x1="${a}" x2="${a}" y1="${y-7}" y2="${y+7}" stroke="${col}" stroke-width="1.8"/><line x1="${b}" x2="${b}" y1="${y-7}" y2="${y+7}" stroke="${col}" stroke-width="1.8"/><rect x="${(a+b)/2-36}" y="${y-11}" width="72" height="20" rx="4" fill="#eef3f6"/><text x="${(a+b)/2}" y="${y+5}" text-anchor="middle" font-size="13" font-weight="700" fill="${col}">${txt}</text>`};
+    o+=dim(-v,0,AY+238,"v = "+fmt(v,1),"#15171a");if(!O.none)o+=dim(Math.max(XL,Math.min(O.b,XR)),0,AY+268,"b = "+fmt(Math.abs(O.b),1),"#6d3fc2",virt);o+=dim(0,lens=="bol"?f:-f,AY+208,"f = "+fmt(f,1),"#5d636b")}
+  o+=`</g>`;
+  if(off&&!O.none)o+=`<text x="${LX}" y="590" text-anchor="middle" font-size="14" fill="#5d636b">Het beeld valt (deels) buiten de tekening.</text>`;
+  $("svg").innerHTML=o;
+  // uitlezing
+  $("ov").textContent=`${fmt(v,1)} cm`;$("oh").textContent=fmt(h,1)+" cm";$("of").textContent=fmt(f,1)+" cm";
+  $("read").innerHTML=`<small>brandpuntsafstand</small><b>f = ${fmt(f,1)} cm</b><small>voorwerpsafstand</small><b>v = ${fmt(v,1)} cm</b><small>beeldafstand</small><b style="color:#6d3fc2">${O.none?"geen beeld":`b = ${fmt(Math.abs(O.b),1)} cm`}</b><small>voorwerp / beeld</small><b>${O.none?"–":`V = ${fmt(h,1)} cm, B = ${fmt(Math.abs(O.hi),1)} cm`}</b>`;
+  eig(O);
+  document.querySelectorAll("[data-pre]").forEach((b,i)=>b.setAttribute("aria-pressed",Math.abs(v-Math.min(15.5,PRES[i][1]*f))<.01));
+}
+function eig(O){const e=$("eig");if(!$("tE").checked){e.hidden=true;return}e.hidden=false;const {f,v}=O;let L,pos,toep;
+  if(O.none){e.innerHTML=`<b>Geen beeld</b><br>Het voorwerp staat in het brandpunt F: na de lens lopen de stralen evenwijdig. Ze snijden elkaar nooit, er ontstaat geen beeld.<br><b>Toepassing:</b> zaklamp, vuurtoren (een evenwijdige lichtbundel).`;return}
+  const virt=O.b<0,r=Math.abs(O.m),gr=Math.abs(r-1)<.005?"even groot":r>1?"vergroot":"verkleind";
+  if(lens=="hol"){pos="tussen F' en de lens, aan dezelfde kant als het voorwerp";toep="bril voor een bijziende, kijkgaatje in een deur"}
+  else if(virt){pos="aan dezelfde kant van de lens als het voorwerp, verder van de lens";toep="loep (vergrootglas)"}
+  else if(Math.abs(v-2*f)<.01){pos="in 2F'";toep="kopieerapparaat (1 op 1)"}
+  else if(v>2*f){pos="tussen F' en 2F'";toep="fototoestel, oog"}
+  else{pos="voorbij 2F'";toep="projector, beamer"}
+  const sit=lens=="hol"?"holle lens":Math.abs(v-2*f)<.01?"v = 2f":v>2*f?"v > 2f":v>f?"f < v < 2f":"v < f";
+  e.innerHTML=`<b>Eigenschappen van het beeld</b> <span style="color:var(--mut)">(${sit})</span>
+  <ul style="margin:6px 0;padding-left:20px"><li><b>${virt?"virtueel":"reëel"}</b>: ${virt?"de stralen zelf snijden elkaar niet, alleen hun verlengden. Je kunt het beeld niet op een scherm opvangen, je ziet het door de lens.":"de stralen snijden elkaar echt. Je kunt het beeld opvangen op een scherm."}</li>
+  <li><b>${virt?"rechtopstaand":"omgekeerd"}</b></li><li><b>${gr}</b> (B = ${fmt(Math.abs(O.hi),1)} cm, V = ${fmt(O.h,1)} cm)</li><li>ligging: ${pos}</li></ul><b>Toepassing:</b> ${toep}.`}
+// bediening
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.lens){lens=b.dataset.lens;document.querySelectorAll("[data-lens]").forEach(x=>x.setAttribute("aria-pressed",x==b));$("presWrap").hidden=lens!="bol";rayUI();setV(V("sv"))}
+  if(b.dataset.obj){obj=b.dataset.obj;document.querySelectorAll("[data-obj]").forEach(x=>x.setAttribute("aria-pressed",x==b));draw()}
+  if(b.dataset.pre!=null)setV(PRES[+b.dataset.pre][1]*V("sf"))});
+document.addEventListener("change",e=>{if(e.target.dataset.ray!=null){show[+e.target.dataset.ray]=e.target.checked;draw()}else if(e.target.type=="checkbox")draw()});
+$("sv").addEventListener("input",()=>setV(V("sv")));$("sh").addEventListener("input",draw);$("sf").addEventListener("input",()=>setV(V("sv")));
+// slepen: voorwerp (en de top ervan), of een brandpunt
+const svg=$("svg");let drag=null;
+const sp=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return {x:(q.x-LX)/K,y:(AY-q.y)/K,px:q.x,py:q.y}};
+svg.addEventListener("pointerdown",e=>{const q=sp(e),f=V("sf"),v=V("sv"),h=V("sh");
+  if(Math.abs(q.y)<.7&&(Math.abs(Math.abs(q.x)-f)<.6))drag="f";
+  else if(q.x<-.3){drag=Math.hypot(q.x+v,q.y-h)<1.2?"top":"v"}
+  if(drag){svg.setPointerCapture(e.pointerId);move(q);e.preventDefault()}});
+function move(q){if(drag=="f"){$("sf").value=Math.max(3,Math.min(7,Math.round(Math.abs(q.x)*2)/2));setV(V("sv"))}
+  else{setV(-q.x);if(drag=="top"){$("sh").value=Math.max(1,Math.min(5,Math.round(q.y*10)/10));draw()}}}
+svg.addEventListener("pointermove",e=>{if(drag)move(sp(e))});["pointerup","pointercancel"].forEach(t=>svg.addEventListener(t,()=>drag=null));
+svg.style.touchAction="pan-y";
+rayUI();draw();
+}
+</script>
+</body>
+</html>
