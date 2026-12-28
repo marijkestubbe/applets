@@ -86,7 +86,9 @@ td.l,th.l{text-align:left}
     <div class="col">
       <div class="sl"><label for="sv">Voorwerpsafstand v</label><output id="ov"></output><input type="range" id="sv" min="0.5" max="15.5" step="0.1" value="12"></div>
       <div class="sl"><label for="sh">Grootte van het voorwerp V</label><output id="oh"></output><input type="range" id="sh" min="1" max="5" step="0.1" value="3"></div>
-      <div class="sl"><label for="sf">Brandpuntsafstand f</label><output id="of"></output><input type="range" id="sf" min="3" max="7" step="0.5" value="5"></div>
+      <div class="sl"><label for="sb" id="lb">Bolheid van de lens</label><output id="ob"></output><input type="range" id="sb" min="1" max="10" step="1" value="5"></div>
+      <div class="sl"><label for="sf">Brandpuntsafstand f</label><output id="of"></output><input type="range" id="sf" min="2.5" max="7" step="0.5" value="5"></div>
+      <p class="hint" id="bhint"></p>
     </div>
     <div>
       <h2>Karakteristieke stralen</h2>
@@ -153,9 +155,9 @@ function draw(){
   o+=`<line x1="0" x2="960" y1="${AY}" y2="${AY}" stroke="#15171a" stroke-width="1.5"/>`;
   if(lab)o+=`<text x="950" y="${AY-8}" text-anchor="end" font-size="14" fill="#5d636b">hoofdas</text>`;
   o+=`<line x1="${LX}" x2="${LX}" y1="0" y2="600" stroke="#8a96a6" stroke-dasharray="4 6"/>`;
-  const Hl=8.5*K;
-  o+=lens=="bol"?`<path d="M${LX} ${AY-Hl} Q ${LX+34} ${AY} ${LX} ${AY+Hl} Q ${LX-34} ${AY} ${LX} ${AY-Hl}Z" fill="#bfe3f7" fill-opacity=".65" stroke="#4d8fbf" stroke-width="2"/>`
-    :`<path d="M${LX-18} ${AY-Hl} L${LX+18} ${AY-Hl} Q ${LX+2} ${AY} ${LX+18} ${AY+Hl} L${LX-18} ${AY+Hl} Q ${LX-2} ${AY} ${LX-18} ${AY-Hl}Z" fill="#bfe3f7" fill-opacity=".65" stroke="#4d8fbf" stroke-width="2"/>`;
+  const Hl=8.5*K,bu=170/f,ed=4+70/f;
+  o+=lens=="bol"?`<path d="M${LX} ${AY-Hl} Q ${LX+bu} ${AY} ${LX} ${AY+Hl} Q ${LX-bu} ${AY} ${LX} ${AY-Hl}Z" fill="#bfe3f7" fill-opacity=".65" stroke="#4d8fbf" stroke-width="2"/>`
+    :`<path d="M${LX-ed} ${AY-Hl} L${LX+ed} ${AY-Hl} Q ${LX+2-(ed-4)} ${AY} ${LX+ed} ${AY+Hl} L${LX-ed} ${AY+Hl} Q ${LX-2+(ed-4)} ${AY} ${LX-ed} ${AY-Hl}Z" fill="#bfe3f7" fill-opacity=".65" stroke="#4d8fbf" stroke-width="2"/>`;
   if(lab)o+=`<text x="${LX+8}" y="${AY-Hl-8}" font-size="14" font-weight="700" fill="#4d8fbf">${lens=="bol"?"bolle lens":"holle lens"}</text><circle cx="${LX}" cy="${AY}" r="3.5" fill="#15171a"/><text x="${LX+7}" y="${AY+18}" font-size="14" font-weight="700">O</text>`;
   // brandpunten
   const pts=[];if($("tF").checked)pts.push([-f,lens=="bol"?"F":"F'"],[f,lens=="bol"?"F'":"F"]);if($("t2F").checked)pts.push([-2*f,lens=="bol"?"2F":"2F'"],[2*f,lens=="bol"?"2F'":"2F"]);
@@ -183,7 +185,7 @@ function draw(){
   if(off&&!O.none)o+=`<text x="${LX}" y="590" text-anchor="middle" font-size="14" fill="#5d636b">Het beeld valt (deels) buiten de tekening.</text>`;
   $("svg").innerHTML=o;
   // uitlezing
-  $("ov").textContent=`${fmt(v,1)} cm`;$("oh").textContent=fmt(h,1)+" cm";$("of").textContent=fmt(f,1)+" cm";
+  $("ov").textContent=`${fmt(v,1)} cm`;$("oh").textContent=fmt(h,1)+" cm";$("of").textContent=fmt(f,1)+" cm";$("sb").value=Math.round((7.5-f)*2);const bw=["zeer weinig","zeer weinig","weinig","weinig","matig","matig","sterk","sterk","zeer sterk","zeer sterk"][$("sb").value-1];$("ob").textContent=bw;$("lb").textContent=lens=="bol"?"Bolheid van de lens":"Holheid van de lens";$("bhint").textContent=lens=="bol"?"Hoe boller de lens, hoe sterker hij de stralen breekt: het brandpunt komt dichter bij de lens (f wordt kleiner).":"Hoe sterker de lens gekromd is, hoe sterker hij de stralen spreidt: f wordt kleiner.";
   $("read").innerHTML=`<small>brandpuntsafstand</small><b>f = ${fmt(f,1)} cm</b><small>voorwerpsafstand</small><b>v = ${fmt(v,1)} cm</b><small>beeldafstand</small><b style="color:#6d3fc2">${O.none?"geen beeld":`b = ${fmt(Math.abs(O.b),1)} cm`}</b><small>voorwerp / beeld</small><b>${O.none?"–":`V = ${fmt(h,1)} cm, B = ${fmt(Math.abs(O.hi),1)} cm`}</b>`;
   eig(O);
   document.querySelectorAll("[data-pre]").forEach((b,i)=>b.setAttribute("aria-pressed",Math.abs(v-Math.min(15.5,PRES[i][1]*f))<.01));
@@ -206,7 +208,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   if(b.dataset.obj){obj=b.dataset.obj;document.querySelectorAll("[data-obj]").forEach(x=>x.setAttribute("aria-pressed",x==b));draw()}
   if(b.dataset.pre!=null)setV(PRES[+b.dataset.pre][1]*V("sf"))});
 document.addEventListener("change",e=>{if(e.target.dataset.ray!=null){show[+e.target.dataset.ray]=e.target.checked;draw()}else if(e.target.type=="checkbox")draw()});
-$("sv").addEventListener("input",()=>setV(V("sv")));$("sh").addEventListener("input",draw);$("sf").addEventListener("input",()=>setV(V("sv")));
+$("sv").addEventListener("input",()=>setV(V("sv")));$("sh").addEventListener("input",draw);$("sf").addEventListener("input",()=>setV(V("sv")));$("sb").addEventListener("input",()=>{$("sf").value=7.5-V("sb")/2;setV(V("sv"))});
 // slepen: voorwerp (en de top ervan), of een brandpunt
 const svg=$("svg");let drag=null;
 const sp=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return {x:(q.x-LX)/K,y:(AY-q.y)/K,px:q.x,py:q.y}};
@@ -214,7 +216,7 @@ svg.addEventListener("pointerdown",e=>{const q=sp(e),f=V("sf"),v=V("sv"),h=V("sh
   if(Math.abs(q.y)<.7&&(Math.abs(Math.abs(q.x)-f)<.6))drag="f";
   else if(q.x<-.3){drag=Math.hypot(q.x+v,q.y-h)<1.2?"top":"v"}
   if(drag){svg.setPointerCapture(e.pointerId);move(q);e.preventDefault()}});
-function move(q){if(drag=="f"){$("sf").value=Math.max(3,Math.min(7,Math.round(Math.abs(q.x)*2)/2));setV(V("sv"))}
+function move(q){if(drag=="f"){$("sf").value=Math.max(2.5,Math.min(7,Math.round(Math.abs(q.x)*2)/2));setV(V("sv"))}
   else{setV(-q.x);if(drag=="top"){$("sh").value=Math.max(1,Math.min(5,Math.round(q.y*10)/10));draw()}}}
 svg.addEventListener("pointermove",e=>{if(drag)move(sp(e))});["pointerup","pointercancel"].forEach(t=>svg.addEventListener(t,()=>drag=null));
 svg.style.touchAction="pan-y";
